@@ -1,0 +1,1367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0C0C0E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Core Six">
+<meta name="description" content="Calisthenics skill trees, strength ladders and progress tracking.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<style>
+html{padding-top:env(safe-area-inset-top,0px);background:#0C0C0E}
+body{margin:0;overscroll-behavior-y:none;-webkit-user-select:none;user-select:none}
+textarea,select{-webkit-user-select:text;user-select:text}
+button{touch-action:manipulation}
+img{max-width:100%}
+[hidden]{display:none!important}
+</style>
+<title>Core Six</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: one phone-width column on a near-black ground; colour-blocked pastel cards carry black type (one colour per skill tree / movement); floating pill nav. Single dark look by design, from the user's inspo. */
+:root{
+  --bg:#0C0C0E; --surface:#18181B; --surface-2:#232327; --ink:#F5F3EF; --muted:#9C99A3; --line:#2C2C31;
+  --accent:#FFD24A; --accent-ink:#121212; --accent-soft:rgba(255,210,74,.16);
+  --on:#121212; --on-muted:rgba(18,18,18,.64); --on-line:rgba(18,18,18,.14);
+  --c-pink:#F5C5DF; --c-lav:#CDC6FF; --c-orange:#FF8457; --c-yellow:#F4EB72; --c-sky:#A9C8EF; --c-sage:#7DBEA5; --c-clay:#D29A84; --c-lime:#D7F26F; --c-coral:#F47A6C;
+  --good:#D7F26F; --shadow:0 10px 30px rgba(0,0,0,.45);
+  --f-display:"Inter Tight","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --f-body:"Inter Tight","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --f-mono:"Inter Tight","Helvetica Neue",Arial,sans-serif;
+  color-scheme:dark;
+}
+.tc0{--tc:var(--c-sky)} .tc1{--tc:var(--c-sage)} .tc2{--tc:var(--c-lav)} .tc3{--tc:var(--c-yellow)}
+.cv-hs{--cv:var(--c-pink)} .cv-lv{--cv:var(--c-lav)} .cv-pl{--cv:var(--c-orange)} .cv-co{--cv:var(--c-yellow)} .cv-fl{--cv:var(--c-sky)} .cv-br{--cv:var(--c-sage)} .cv-lg{--cv:var(--c-clay)}
+.cv-push{--cv:var(--c-lime)} .cv-pull{--cv:var(--c-lav)} .cv-dip{--cv:var(--c-coral)} .cv-pike{--cv:var(--c-pink)} .cv-squat{--cv:var(--c-sky)} .cv-hollow{--cv:var(--c-yellow)}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45;-webkit-tap-highlight-color:transparent;font-feature-settings:"tnum" 1,"ss01" 1}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:var(--accent)}
+h1,h2,h3{margin:0;text-wrap:balance}
+.wrap{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.num{font-variant-numeric:tabular-nums}
+.eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.02em;color:var(--muted)}
+.muted{color:var(--muted)}
+.page-title{font-family:var(--f-display);font-weight:800;font-size:34px;line-height:1;letter-spacing:-.035em;margin-top:6px}
+
+/* header */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.top .wrap{display:flex;align-items:center;gap:12px;padding-block:12px}
+.mark{font-family:var(--f-display);font-weight:800;font-size:18px;letter-spacing:-.03em;display:flex;align-items:center;gap:10px}
+.mark svg{width:36px;height:36px}
+.rank{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:5px;min-width:0}
+.rank-row{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;background:var(--surface-2);border-radius:99px;padding:5px 10px}
+.rank-name{color:var(--accent)}
+.xpbar{width:118px;height:5px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.xpbar i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .6s}
+.sync{font-size:10.5px;color:var(--muted);display:flex;align-items:center;gap:5px}
+.sync::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--muted)}
+.sync[data-s="cloud"]::before{background:var(--good)}
+.sync[data-s="saving"]::before{background:var(--accent)}
+
+main{padding-block:10px 170px}
+.stack{display:flex;flex-direction:column;gap:12px}
+
+/* floating pill nav */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:25;padding:0 max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+.nav .wrap{pointer-events:auto;display:flex;justify-content:space-between;gap:6px;max-width:400px;padding:8px;background:#1C1C1F;border-radius:99px;box-shadow:var(--shadow);border:1px solid var(--line)}
+.nav button{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);color:var(--ink);font-size:0;transition:background .2s}
+.nav button svg{width:22px;height:22px}
+.nav button[aria-current="true"]{background:var(--accent);color:var(--on)}
+
+/* cards & buttons */
+.card{background:var(--surface);border-radius:28px;padding:18px}
+.card h2{font-family:var(--f-display);font-weight:800;font-size:19px;letter-spacing:-.025em}
+.card-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:99px;font-weight:700;font-size:15px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink)}
+.btn-primary{background:var(--accent);color:var(--on);border-color:var(--accent)}
+.btn-block{width:100%}
+.btn-ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.btn-sm{min-height:36px;padding:0 14px;font-size:13px}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.link{color:var(--accent);font-weight:700;font-size:13px;background:var(--accent-soft);padding:5px 11px;border-radius:99px}
+
+.tier{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;padding:4px 10px;border-radius:99px;background:#121212;color:#F5F3EF;white-space:nowrap}
+.tier::before{letter-spacing:1.5px;color:var(--tc);font-size:8px}
+.tier.tc0::before{content:"●○○○"} .tier.tc1::before{content:"●●○○"} .tier.tc2::before{content:"●●●○"} .tier.tc3::before{content:"●●●●"}
+
+/* pastel scope: anything colour-blocked carries black type */
+.hero,.ex,.sk:not(.lock),.unlocked,.tile,.flow div,.six div{color:var(--on);--muted:var(--on-muted);--line:var(--on-line)}
+
+/* today hero */
+.hero{position:relative;overflow:hidden;border-radius:30px;padding:22px;background:var(--c-yellow)}
+.hero.rest{background:var(--c-lav)} .hero.done{background:var(--c-lime)}
+.hero .eyebrow{color:var(--on-muted)}
+.hero h1{font-family:var(--f-display);font-weight:800;font-size:44px;line-height:.95;margin:8px 0 6px;letter-spacing:-.045em}
+.hero p{margin:0;color:var(--on-muted);font-size:14.5px}
+.hero .bars{position:absolute;right:-14px;top:-14px;width:150px;opacity:.12;pointer-events:none;color:var(--on)}
+.hero-list{list-style:none;margin:16px 0;padding:0;display:flex;flex-direction:column;gap:9px}
+.hero-list li{display:flex;align-items:center;gap:10px;font-size:14.5px}
+.hero-list li.lbl{font-size:11.5px;font-weight:700;color:var(--on-muted);margin-top:4px}
+.hero-list .dot{width:9px;height:9px;border-radius:50%;background:var(--on);flex:none}
+.hero-list .dia{width:9px;height:9px;transform:rotate(45deg);background:var(--on);flex:none;border-radius:2px}
+.hero-list b{font-weight:700}
+.hero-list span.t{margin-left:auto;font-size:12.5px;color:var(--on-muted);white-space:nowrap}
+.hero .btn-primary{background:#121212;color:#F5F3EF;border:0;min-height:56px;font-size:16px}
+.hero .btn-ghost{color:var(--on-muted)}
+.hero-actions{display:flex;flex-direction:column;gap:6px}
+
+.week{display:flex;gap:6px}
+.wd{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0;border-radius:99px;font-size:11px;font-weight:700;color:var(--muted);background:var(--surface)}
+.wd .n{font-size:15px;font-weight:800;color:var(--ink)}
+.wd .pip{width:7px;height:7px;border-radius:50%;border:1.5px solid transparent}
+.wd.plan .pip{border-color:var(--muted)}
+.wd.done .pip{background:var(--good);border-color:var(--good)}
+.wd.today{background:var(--accent);color:var(--on-muted);flex:1.5}
+.wd.today .n{color:var(--on)}
+.wd.today .pip{border-color:var(--on)} .wd.today.done .pip{background:var(--on)}
+
+.unlock-row{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--line);text-align:left;width:100%}
+.unlock-row:first-of-type{border-top:0;padding-top:0}
+.mv{font-size:11px;font-weight:700;color:var(--muted);width:72px;display:flex;align-items:center;gap:6px}
+.mv::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--cv,var(--muted));flex:none}
+.unlock-row .nm{min-width:0}
+.unlock-row .nm b{display:block;font-size:14.5px}
+.unlock-row .nm small{color:var(--muted);font-size:12px}
+.pips{display:flex;gap:4px}
+.pips i{width:12px;height:12px;border-radius:50%;background:var(--surface-2);border:1.5px solid var(--line)}
+.pips i.on{background:var(--accent);border-color:var(--accent)}
+
+.fin{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+.fin:first-of-type{border-top:0;padding-top:0}
+.fin .ic{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
+.fin.locked .ic{background:var(--surface-2);color:var(--muted)}
+.fin .ic svg{width:18px;height:18px}
+.fin b{font-size:14.5px}
+.fin p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.fin.locked b{color:var(--muted)}
+
+/* workout */
+.wk-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.wk-head h1{font-family:var(--f-display);font-weight:800;font-size:36px;line-height:1;letter-spacing:-.04em}
+.wk-count{font-size:13px;color:var(--on);background:var(--accent);border-radius:99px;padding:5px 11px;font-weight:700;white-space:nowrap}
+.block-label{display:flex;align-items:center;gap:10px;margin-top:10px}
+.block-label .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;background:var(--ink);color:var(--bg)}
+.block-label b{font-family:var(--f-display);font-weight:800;font-size:20px;letter-spacing:-.03em}
+.block-label span.s{font-size:12px;color:var(--muted);margin-left:auto;text-align:right}
+.ex{background:var(--cv,var(--c-sky));border-radius:28px;padding:18px}
+.ex-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.ex h2{font-family:var(--f-display);font-size:25px;font-weight:800;letter-spacing:-.035em;line-height:1.05;margin-top:4px}
+.target{margin:10px 0 2px;font-size:14px;font-weight:700}
+.tempo{font-size:12.5px;color:var(--muted)}
+details.cues{margin-top:10px}
+details.cues summary{cursor:pointer;font-size:13px;font-weight:700;list-style:none;display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:99px;background:rgba(18,18,18,.08)}
+details.cues summary::-webkit-details-marker{display:none}
+details.cues ul{margin:10px 0 0;padding-left:18px;font-size:13.5px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+.warm{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:13.5px}
+.warm li{display:flex;gap:10px}
+.warm li span.num{color:var(--accent);font-size:12px;font-weight:700;min-width:56px}
+.sets{display:flex;flex-direction:column;gap:7px;margin-top:14px}
+.set{display:grid;grid-template-columns:42px 1fr auto auto;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:99px;background:var(--surface-2)}
+.ex .set{background:rgba(255,255,255,.45)}
+.set .sn{font-size:11.5px;font-weight:700;color:var(--muted);line-height:1.15}
+.stepper{display:flex;align-items:center;gap:4px}
+.stepper button{width:36px;height:36px;border-radius:50%;background:#121212;color:#F5F3EF;font-size:18px;font-weight:700}
+.stepper output{min-width:44px;text-align:center;font-size:22px;font-weight:800;letter-spacing:-.03em}
+.stepper .u{font-size:11px;color:var(--muted);font-weight:700;width:30px}
+.top-chip{font-size:9.5px;font-weight:800;letter-spacing:.05em;visibility:hidden}
+.set.hit .top-chip{visibility:visible}
+.check{width:44px;height:44px;border-radius:50%;border:2px solid currentColor;background:transparent;display:grid;place-items:center;color:var(--muted);flex:none}
+.ex .check{color:var(--on)}
+.check svg{width:20px;height:20px}
+.check.on{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.set.done{background:#121212!important;color:#F5F3EF;--muted:rgba(245,243,239,.55)}
+.set.done .check{background:var(--cv,var(--accent));border-color:var(--cv,var(--accent));color:var(--on)}
+.set.done .stepper button{opacity:.25;pointer-events:none;background:#F5F3EF;color:#121212}
+.timer-btn{height:36px;padding:0 12px;border-radius:99px;background:#121212;color:#F5F3EF;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:5px}
+.timer-btn svg{width:13px;height:13px}
+.timer-btn.run{background:#F5F3EF;color:#121212}
+.unlock-line{margin-top:14px;display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted)}
+.unlock-line b{color:var(--on)}
+.ex .pips i{background:rgba(18,18,18,.1);border-color:rgba(18,18,18,.25)}
+.ex .pips i.on{background:#121212;border-color:#121212}
+.notes-in{min-height:70px;font-family:var(--f-body);font-size:14px}
+
+.restbar{position:fixed;left:0;right:0;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:24}
+.restbar .wrap{padding-block:6px}
+.rest-in{display:flex;align-items:center;gap:12px;background:var(--accent);color:var(--on);border-radius:26px;padding:12px 12px 12px 20px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.rest-in .fill{position:absolute;left:0;top:0;bottom:0;background:rgba(18,18,18,.1);transition:width .25s linear}
+.rest-in > *{position:relative}
+.rest-t{font-size:40px;font-weight:800;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.rest-l{font-size:12px;font-weight:700;color:var(--on-muted)}
+.rest-in .btn-sm{background:#121212;color:#F5F3EF;border:0}
+.rest-in .sp{margin-left:auto;display:flex;gap:6px}
+
+/* skills */
+.mode{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:5px;background:var(--surface);border-radius:99px}
+.mode button{padding:11px;border-radius:99px;font-weight:700;font-size:14px;color:var(--muted)}
+.mode button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.ladder-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ladder-tabs button{padding:10px 6px;border-radius:20px;background:var(--surface);font-weight:800;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.ladder-tabs button small{font-weight:600;font-size:11px;color:var(--muted)}
+.ladder-tabs button[aria-pressed="true"]{background:var(--cv,var(--accent));color:var(--on)}
+.ladder-tabs button[aria-pressed="true"] small{color:var(--on-muted)}
+.tree-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.tree-tabs::-webkit-scrollbar{display:none}
+.tree-tabs button{flex:none;padding:9px 14px 9px 12px;border-radius:99px;background:var(--surface);font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:8px}
+.tree-tabs button::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--cv)}
+.tree-tabs button small{font-weight:600;font-size:11.5px;color:var(--muted)}
+.tree-tabs button[aria-pressed="true"]{background:var(--cv);color:var(--on)}
+.tree-tabs button[aria-pressed="true"]::before{background:var(--on)}
+.tree-tabs button[aria-pressed="true"] small{color:var(--on-muted)}
+.tree-head{border-radius:28px;padding:20px;background:var(--cv);color:var(--on);position:relative;overflow:hidden}
+.tree-head h2{font-family:var(--f-display);font-weight:800;font-size:34px;letter-spacing:-.045em;line-height:1}
+.tree-head p{margin:8px 0 0;font-size:14px;color:var(--on-muted);max-width:30ch}
+.tree-head .gl{position:absolute;right:14px;bottom:12px;width:64px;height:64px}
+.tree-head .cnt{display:inline-block;margin-top:12px;background:#121212;color:#F5F3EF;border-radius:99px;padding:5px 12px;font-size:12.5px;font-weight:700}
+.stage{display:flex;flex-direction:column;gap:10px}
+.stage + .stage{margin-top:16px}
+.stage-h{display:flex;align-items:center;gap:10px}
+.stage-h .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12.5px;font-weight:800;background:var(--surface-2);color:var(--ink)}
+.stage-h span.l{font-size:13px;font-weight:700;color:var(--muted)}
+.sk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sk{display:flex;flex-direction:column;gap:5px;text-align:left;padding:14px;border-radius:24px;background:var(--cv);min-width:0;position:relative;min-height:138px}
+.sk b{font-size:16px;line-height:1.1;font-weight:800;letter-spacing:-.025em;max-width:85%}
+.sk small{font-size:12px;color:var(--muted);line-height:1.3;max-width:80%}
+.sk .st{align-self:flex-start;display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--on-muted);margin-bottom:4px}
+.sk .st svg{width:12px;height:12px}
+.sk .gl{position:absolute;right:12px;bottom:12px;width:34px;height:34px;opacity:.9}
+.sk.done .st{background:#121212;color:var(--cv);padding:3px 9px;border-radius:99px}
+.sk.focus{box-shadow:inset 0 0 0 3px #121212}
+.sk.focus .st{background:var(--accent);color:var(--on);padding:3px 9px;border-radius:99px}
+.sk.lock{background:var(--surface);color:var(--muted);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--cv) 40%,transparent)}
+.sk.lock b{color:var(--ink);opacity:.6}
+.sk.lock .st{color:var(--muted)}
+.sk.lock .gl{color:var(--cv);opacity:.35}
+.req-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.req-list li{display:flex;gap:8px;align-items:center}
+.req-list .ok{color:var(--good)} .req-list .no{color:var(--muted)}
+.req-list svg{width:16px;height:16px;flex:none}
+.ladder{display:flex;flex-direction:column-reverse;gap:0;position:relative}
+.node{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;position:relative;padding:8px 0;text-align:left;width:100%}
+.node .orb{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px;border:2px solid var(--cv);color:var(--cv);background:var(--surface);position:relative;z-index:1}
+.node.got .orb{background:var(--cv);color:var(--on)}
+.node.cur .orb{box-shadow:0 0 0 4px color-mix(in srgb,var(--cv) 30%,transparent)}
+.node.lock .orb{border-style:dashed;border-color:var(--line);color:var(--muted)}
+.node .orb svg{width:16px;height:16px}
+.node::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:2px;background:var(--line)}
+.node:first-child::before{top:50%}
+.node:last-child::before{bottom:50%}
+.node .nt b{display:block;font-size:15.5px}
+.node .nt small{font-size:12px;color:var(--muted)}
+.node.lock .nt b{color:var(--muted)}
+.badge-w{font-size:11px;font-weight:700;color:var(--on);background:var(--accent);padding:4px 10px;border-radius:99px;white-space:nowrap}
+
+/* progress */
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.tile{border-radius:26px;padding:16px 16px 14px;background:var(--c-lav)}
+.tile:nth-child(2){background:var(--c-pink)} .tile:nth-child(3){background:var(--c-sky)} .tile:nth-child(4){background:var(--c-lime)}
+.tile .v{font-size:40px;font-weight:800;line-height:1;letter-spacing:-.05em}
+.tile .l{font-size:12.5px;color:var(--on-muted);font-weight:700;margin-top:6px}
+.heat{overflow-x:auto}
+.heat svg{display:block;max-width:100%}
+.radar svg,.chart svg{display:block;width:100%;height:auto}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.seg button{padding:7px 12px;border-radius:99px;font-size:12.5px;font-weight:700;background:var(--surface-2)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on)}
+.tbars{display:flex;flex-direction:column;gap:12px}
+.tbar{display:grid;grid-template-columns:100px 1fr 44px;gap:10px;align-items:center;font-size:13.5px;font-weight:700}
+.tbar .tr{height:12px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.tbar .tr i{display:block;height:100%;background:var(--cv);border-radius:99px;min-width:12px}
+.tbar .num{font-size:12px;color:var(--muted);text-align:right}
+.prs{display:flex;flex-direction:column}
+.pr{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.pr:first-child{border-top:0;padding-top:0}
+.pr .dot{width:10px;height:10px;border-radius:50%;background:var(--cv)}
+.pr b{font-size:14px} .pr small{display:block;font-size:12px;color:var(--muted)}
+.pr .v{font-size:22px;font-weight:800;letter-spacing:-.03em}
+.badges{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bdg{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:14px 6px;border-radius:22px;background:var(--surface-2);font-size:12px;font-weight:700}
+.bdg .hex{width:46px;height:50px;display:grid;place-items:center;color:var(--on);background:var(--tc);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.bdg .hex svg{width:20px;height:20px}
+.bdg.off{color:var(--muted)}
+.bdg.off .hex{background:var(--line);color:var(--muted)}
+.bdg small{font-weight:500;color:var(--muted);font-size:10.5px;line-height:1.3}
+.hist{display:flex;flex-direction:column}
+.hrow{padding:11px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:2px 10px}
+.hrow:first-child{border-top:0}
+.hrow b{font-size:14.5px}
+.hrow .x{font-size:12.5px;color:var(--accent);font-weight:800}
+.hrow .dt{font-size:12px;color:var(--muted)}
+.hrow .sm{grid-column:1/-1;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.hrow .nt{grid-column:1/-1;font-size:13px;color:var(--ink);font-style:italic}
+
+/* learn */
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.flow div{border-radius:20px;padding:12px 10px;font-size:13px;font-weight:800;display:flex;flex-direction:column;gap:2px;background:var(--c-pink)}
+.flow div:nth-child(2){background:var(--c-yellow)} .flow div:nth-child(3){background:var(--c-lime)} .flow div:nth-child(4){background:var(--c-sky)}
+.flow div span{font-size:22px;font-weight:800;letter-spacing:-.04em}
+.flow div small{font-weight:500;color:var(--on-muted);font-size:11px;line-height:1.3}
+.ev-card{display:flex;flex-direction:column;gap:7px;padding:16px 0;border-top:1px solid var(--line)}
+.ev-card:first-of-type{border-top:0;padding-top:0}
+.ev-card b{font-size:16px;letter-spacing:-.02em}
+.ev-card p{margin:0;font-size:13.5px;color:var(--muted);max-width:62ch}
+.ev-card .app{font-size:13px;color:var(--ink);padding:10px 12px;border-radius:16px;background:var(--surface-2)}
+.ev-card .src{font-size:12.5px}
+.grade{font-size:11px;font-weight:700;padding:3px 10px;border-radius:99px;align-self:flex-start;color:var(--on)}
+.grade.study{background:var(--c-lime)}
+.grade.coach{background:var(--c-lav)}
+
+/* plan */
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.days button{padding:12px 0;border-radius:99px;font-weight:800;font-size:13px;background:var(--surface-2)}
+.days button[aria-pressed="true"]{background:var(--accent);color:var(--on)}
+.field{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.field label{font-size:12px;font-weight:700;color:var(--muted)}
+select,textarea{font:inherit;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:16px;padding:11px 12px;width:100%}
+textarea{font-size:12.5px;min-height:90px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.note{font-size:13px;color:var(--muted);margin:6px 0 0}
+.warn{color:var(--c-coral);font-weight:700}
+
+/* onboarding */
+.ob h1{font-family:var(--f-display);font-weight:800;font-size:44px;line-height:.95;letter-spacing:-.04em}
+.ob .lede{font-size:15.5px;color:var(--muted);margin:12px 0 0;max-width:60ch}
+.six{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.six div{background:var(--cv);border-radius:20px;padding:12px;font-size:13.5px;font-weight:800;min-height:84px;display:flex;flex-direction:column;justify-content:space-between;letter-spacing:-.02em}
+.six small{display:block;font-weight:600;color:var(--on-muted);font-size:11.5px}
+.steps{display:flex;gap:6px}
+.steps i{flex:1;height:5px;border-radius:99px;background:var(--surface-2)}
+.steps i.on{background:var(--accent)}
+
+/* sheet */
+.scrim{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:560px;max-height:88vh;overflow-y:auto;background:#141416;border-radius:30px 30px 0 0;padding:22px max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+.sheet h2{font-family:var(--f-display);font-weight:800;font-size:30px;letter-spacing:-.04em;line-height:1}
+.sheet .card{background:var(--surface-2)}
+.xp-big{font-family:var(--f-display);font-weight:800;font-size:64px;color:var(--accent);line-height:.95;letter-spacing:-.05em}
+.ev{display:flex;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--line);font-size:14px}
+.ev .ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--tc,var(--accent));color:var(--on);flex:none}
+.ev .ic svg{width:16px;height:16px}
+.unlocked{border-radius:26px;padding:20px;background:var(--cv,var(--tc));position:relative;overflow:hidden}
+.unlocked .eyebrow{color:var(--on-muted)}
+.unlocked h3{font-family:var(--f-display);font-weight:800;font-size:30px;letter-spacing:-.04em;line-height:1;margin:6px 0}
+.unlocked p{margin:0;font-size:13.5px;color:var(--on-muted)}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:60}
+.toast{position:fixed;left:50%;bottom:calc(98px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:99px;font-size:13.5px;font-weight:700;box-shadow:var(--shadow);max-width:calc(100% - 32px)}
+@media (max-width:380px){.set{grid-template-columns:36px 1fr auto auto}.stepper button{width:32px;height:32px}.stepper output{min-width:34px;font-size:19px}.flow{grid-template-columns:repeat(2,1fr)}.tbar{grid-template-columns:86px 1fr 40px}.nav button{width:48px;height:48px}.hero h1{font-size:38px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="mark" aria-label="Core Six"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#FFD24A"/><g fill="none" stroke="#121212" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 19.5V12"/><path d="M18 12L13 5.5M18 12l6-4.5"/><path d="M18 17.5l-7.5 12M18 17.5l7.5 12"/></g><circle cx="18" cy="27.2" r="2.7" fill="#121212"/></svg>Core Six</div>
+  <div class="rank"><div class="rank-row"><span class="rank-name" id="rankName">Rookie</span><span class="num muted" id="rankXp">0 XP</span></div><div class="xpbar"><i id="xpFill" style="width:0"></i></div><div class="sync" id="sync" data-s="local">On this device</div></div>
+</div></header>
+
+<main class="wrap" id="view"></main>
+<div class="restbar" id="restbar" hidden><div class="wrap"><div class="rest-in"><div class="fill" id="restFill"></div><div><div class="rest-l" id="restLabel">Rest</div><div class="rest-t" id="restTime">1:30</div></div><div class="sp"><button class="btn btn-sm" data-act="restAdd">+15s</button><button class="btn btn-sm" data-act="restSkip">Skip</button></div></div></div></div>
+<nav class="nav" id="nav"><div class="wrap">
+  <button data-act="tab" data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Today</button>
+  <button data-act="tab" data-tab="skills"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="4.5" r="2"/><circle cx="6" cy="19.5" r="2"/><circle cx="18" cy="19.5" r="2"/><circle cx="12" cy="12" r="2"/><path d="M12 6.5v3.5M10.6 13.4L7.2 18M13.4 13.4l3.4 4.6"/></svg>Skills</button>
+  <button data-act="tab" data-tab="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 3 8-8"/><path d="M15 7h5v5"/></svg>Progress</button>
+  <button data-act="tab" data-tab="learn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>Learn</button>
+  <button data-act="tab" data-tab="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Plan</button>
+</div></nav>
+<div id="sheetRoot"></div>
+<canvas id="fx"></canvas>
+<div id="toastRoot"></div>
+
+<script>
+"use strict";
+/* ---------- strength ladders (the Core 6) ---------- */
+const TEMPO = "3s down · 1s pause · 1s up";
+const L = (n,t,lo,hi,cues,o={}) => ({n,t,lo,hi,sets:3,cues,side:!!o.side,tempo:o.tempo||(t==="hold"?"Quality over time. Stop when the shape breaks.":TEMPO)});
+const NEG = "5s slow lower · reset at the top";
+const EX = {
+  push:{name:"Push-up",mv:"Push",levels:[
+    L("Wall Push-up","reps",10,15,["Hands at shoulder height on the wall","Body in one straight line, heels to head","Lower until your nose nearly touches"]),
+    L("Incline Push-up","reps",8,12,["Hands on a bench or bar at waist height","Squeeze glutes and brace your core","Chest to the edge, elbows around 45°"]),
+    L("Knee Push-up","reps",8,12,["Straight line from knees to head","Hands just wider than shoulders","Full range: chest to the floor"]),
+    L("Push-up","reps",5,10,["Hollow body: ribs down, glutes tight","Elbows track back at about 45°","Chest touches, lock out at the top"]),
+    L("Diamond Push-up","reps",6,10,["Thumbs and index fingers form a diamond","Elbows stay close to your ribs","Chest lowers to your hands"]),
+    L("Archer Push-up","reps",4,8,["Wide hands, shift your weight to one arm","Assisting arm stays straight","Alternate sides; count each side"],{side:1}),
+    L("Pseudo Planche Push-up","reps",5,8,["Hands by your hips, fingers turned out","Lean forward past your hands","Keep the lean through every rep"]),
+    L("One-Arm Push-up","reps",3,5,["Feet wide for balance","Free hand behind your back","Hips stay square to the floor"],{side:1})]},
+  pull:{name:"Pull-up",mv:"Pull",levels:[
+    L("Dead Hang","hold",20,40,["Full grip, thumbs wrapped around the bar","Shoulders active, not shrugged into your ears","Breathe slowly and stay still"]),
+    L("Scapular Pull-up","reps",6,10,["Arms stay straight the whole time","Pull shoulder blades down and back","Pause one second at the top"]),
+    L("Inverted Row","reps",6,12,["Bar or rings around hip height","Body straight, heels on the floor","Pull your chest to the bar"]),
+    L("Negative Pull-up","reps",3,5,["Jump or step up to chin over bar","Lower for a slow five count","Control it all the way to a dead hang"],{tempo:NEG}),
+    L("Pull-up","reps",3,8,["Start from a dead hang","Drive your elbows down to your ribs","Chin clears the bar, no kipping"]),
+    L("Chest-to-Bar Pull-up","reps",4,8,["Pull higher than chin height","Lean back slightly at the top","Touch the bar with your upper chest"]),
+    L("Archer Pull-up","reps",3,5,["Wide grip, pull toward one hand","Other arm straightens along the bar","Alternate sides; count each side"],{side:1}),
+    L("Muscle-up","reps",1,3,["Explosive pull to your lower chest","Lean forward and roll your wrists over","Press out to a straight-arm support"],{tempo:"Explosive up · controlled down"})]},
+  dip:{name:"Dip",mv:"Dip",levels:[
+    L("Bench Dip","reps",8,12,["Hands on a bench behind you, knees bent","Lower until elbows reach 90°","Keep your back close to the bench"]),
+    L("Support Hold","hold",15,30,["Lock elbows on parallel bars","Push shoulders down away from your ears","Squeeze legs together and stay still"]),
+    L("Negative Dip","reps",4,6,["Start at the top of the bars","Lower for a slow five count","Step back up, don't press"],{tempo:NEG}),
+    L("Parallel Bar Dip","reps",5,10,["Lean forward slightly","Lower until shoulders pass your elbows","Press to full lockout"]),
+    L("Straight Bar Dip","reps",5,8,["Bar in front of your hips","Lean over the bar as you lower","Elbows tuck back, not out"]),
+    L("Ring Dip","reps",4,8,["Turn the rings out at the top","Keep the rings close to your body","Slow descent, no swinging"]),
+    L("Korean Dip","reps",3,6,["Bar behind your back","Hips travel forward as you lower","Press back up with control"])]},
+  pike:{name:"Pike Push-up",mv:"Pike",levels:[
+    L("Pike Hold","hold",20,40,["Hips high, body in an upside-down V","Push the floor away, ears between arms","Shift weight toward your hands"]),
+    L("Pike Push-up","reps",6,10,["Hips high, head travels in front of hands","Elbows at about 45°, not flared","Forehead to the floor, press back"]),
+    L("Elevated Pike Push-up","reps",6,10,["Feet on a box or bench","Hips stacked over shoulders","Same tripod path as the floor version"]),
+    L("Wall Handstand Hold","hold",20,45,["Chest-to-wall is the cleanest line","Arms locked, push tall through your shoulders","Squeeze glutes, point toes"]),
+    L("Wall HSPU Negative","reps",3,5,["Kick up to the wall","Lower for a slow five count","Head lands on a soft mat"],{tempo:NEG}),
+    L("Wall Handstand Push-up","reps",3,6,["Hands a little wider than shoulders","Head and hands form a tripod","Press to full lockout"]),
+    L("Freestanding Handstand","hold",10,30,["Fingers grip the floor to balance","Stack wrists, shoulders, hips","Bail by turning out, cartwheel style"]),
+    L("Freestanding HSPU","reps",1,3,["Find balance first, then lower slowly","Keep the stack as you descend","Press straight up"])]},
+  squat:{name:"Squat",mv:"Squat",levels:[
+    L("Box Squat","reps",10,15,["Sit back to a chair or box","Knees track over your toes","Stand without using your hands"]),
+    L("Bodyweight Squat","reps",12,20,["Feet shoulder width, toes slightly out","Hips below knees at the bottom","Chest up, heels down"]),
+    L("Split Squat","reps",8,12,["Long stance, both knees bend to 90°","Back knee hovers above the floor","Drive through the front heel"],{side:1}),
+    L("Bulgarian Split Squat","reps",8,12,["Rear foot up on a bench","Front shin stays mostly vertical","Lower slowly, control the knee"],{side:1}),
+    L("Assisted Pistol","reps",5,8,["Hold a pole or door frame","Extend one leg forward","Sit all the way down, stand with help"],{side:1}),
+    L("Shrimp Squat","reps",4,8,["Hold your rear foot behind you","Lower until the back knee taps","Arms forward to counterbalance"],{side:1}),
+    L("Pistol Squat","reps",3,6,["Extended leg stays off the floor","Heel planted, knee tracks your toes","Stand tall without bouncing"],{side:1})]},
+  hollow:{name:"Hollow Body",mv:"Core",levels:[
+    L("Dead Bug","reps",8,12,["Lower back pressed into the floor","Extend opposite arm and leg slowly","Exhale as you reach"],{side:1}),
+    L("Tuck Hollow Hold","hold",15,30,["Lower back glued to the floor","Knees tucked, shoulders off the ground","Arms reach toward your feet"]),
+    L("One-Leg Hollow Hold","hold",15,30,["One leg tucked, one extended","Switch legs each set","Back stays flat throughout"]),
+    L("Hollow Body Hold","hold",20,40,["Arms overhead, legs straight and low","Lower back never lifts","Point toes, squeeze everything"]),
+    L("Hollow Rocks","reps",10,20,["Lock the hollow shape first","Rock from shoulders to hips","The shape doesn't change while rocking"]),
+    L("Tuck L-sit","hold",10,20,["Hands on the floor or parallettes","Push shoulders down, lift your hips","Knees tucked to chest"]),
+    L("L-sit","hold",10,20,["Legs straight and level with the floor","Lock elbows, shoulders pushed down","Point toes, quads squeezed"]),
+    L("Dragon Flag Negative","reps",3,5,["Grip a bench behind your head","Body straight from shoulders to toes","Lower for a slow five count"],{tempo:NEG})]}
+};
+const ORDER = ["push","pull","dip","pike","squat","hollow"];
+
+/* ---------- skill trees ---------- */
+const TREES = [
+  {id:"hs",name:"Handstand",blurb:"Get upside down, then tap, walk, press and bend into a scorpion."},
+  {id:"lv",name:"Levers",blurb:"Bar statics: back lever first, then the front lever."},
+  {id:"pl",name:"Planche",blurb:"Straight-arm pushing strength, from crow pose to straddle planche."},
+  {id:"co",name:"Core",blurb:"Compression and control: V-sit, toes-to-bar, dragon flags."},
+  {id:"fl",name:"Human Flag",blurb:"Side-chain strength on a vertical pole."},
+  {id:"br",name:"Bridge",blurb:"Backbend and mobility. The scorpion needs this tree."},
+  {id:"lg",name:"Legs",blurb:"Single-leg strength and hamstrings that won't quit."}
+];
+const K = (id,n,t,v,req,tier,cues,o={}) => ({id,tree:id.split("_")[0],n,t,v,req,tier,cues,side:!!o.side,note:o.note||""});
+const SKILLS = [
+  // Handstand
+  K("hs_plank","Wall Plank Hold","hold",30,[],0,["Feet on the wall at hip height, hands under shoulders","Push the floor away, ribs tucked","Builds the wrist tolerance you'll need upside down"],{note:"Start every handstand session with wrist circles and rocking push-up-position wrist stretches."}),
+  K("hs_walk","Wall Walk","reps",3,["hs_plank"],0,["Start in push-up position, feet at the wall","Walk feet up as your hands walk in","Walk back down slowly. That half matters too"]),
+  K("hs_c2w","Chest-to-Wall Handstand","hold",45,["hs_walk"],1,["Hands 10 to 20 cm from the wall","Arms locked, shoulders pushed up toward your ears","Squeeze glutes, ribs in, toes pointed"],{note:"Coaches put this first because the wall lets you learn a straight line before you worry about balance."}),
+  K("hs_taps_w","Wall Shoulder Taps","reps",10,["hs_c2w"],1,["Chest-to-wall, shift weight onto one hand","Lift the other hand and tap your shoulder","Hips stay square, no swaying"],{note:"Count total taps. Learning the hand-to-hand weight shift with support comes before doing it freestanding."}),
+  K("hs_toe","Toe Pulls to Balance","reps",5,["hs_c2w"],1,["Back-to-wall handstand, toes lightly on the wall","Pull one foot, then the other, off the wall","Catch the balance with your fingers for 2 seconds or more"]),
+  K("hs_free10","Freestanding Handstand","hold",10,["hs_taps_w","hs_toe"],2,["Kick up with control, not power","Fingers press to save forward falls, heel of hand for falling back","Learn to cartwheel out before chasing time"]),
+  K("hs_free30","30-Second Handstand","hold",30,["hs_free10"],2,["Same stack: wrists, shoulders, hips, ankles","Breathe. Holding your breath makes you wobble","Film one attempt from the side to check your line"]),
+  K("hs_walking","Handstand Walk","reps",10,["hs_free10"],2,["Lean slightly to start walking","Small, quick hand steps","Count steps, not distance"]),
+  K("hs_tuck","Tuck Handstand","hold",10,["hs_free10"],2,["From a handstand, bend knees to chest","Hips move back over your hands to counterbalance","Re-extend your legs without falling"]),
+  K("hs_taps_f","Freestanding Shoulder Taps","reps",6,["hs_free30"],3,["Shift weight slowly into one hand first","A quick, light tap, then back to two hands","Small controlled shifts beat big ones"]),
+  K("hs_wallhspu","Wall Handstand Push-up","reps",5,["hs_c2w","s:pike:2"],2,["Hands a little wider than shoulders","Head and hands form a tripod at the bottom","Press to full lockout"],{note:"Needs Elevated Pike Push-ups from the strength ladder first."}),
+  K("hs_freehspu","Freestanding Handstand Push-up","reps",1,["hs_wallhspu","hs_free30"],3,["Balance first, then lower slowly","Keep the stack as you descend","Press straight up through the floor"]),
+  K("hs_wallscorp","Wall Scorpion","hold",15,["hs_c2w","br_bridge"],2,["Back-to-wall handstand, hands a little farther from the wall","Bend your knees and let your toes slide down the wall","Lift your gaze and open your chest"],{note:"Needs a full bridge from the Bridge tree. Scorpion is a backbend done upside down."}),
+  K("hs_scorpion","Scorpion Handstand","hold",5,["hs_wallscorp","hs_free30"],3,["Enter from a stable straight handstand","Lower your feet toward your head slowly","Shoulders lean forward as your legs go back to counterbalance"]),
+  K("hs_press","Straddle Press to Handstand","reps",1,["hs_free30","co_pike"],3,["Start seated or standing in a wide straddle","Lean shoulders forward over your hands","Lift your hips over your shoulders, then bring the legs up"]),
+  // Levers
+  K("lv_active","Active Hang","hold",30,[],0,["Hang, then pull your shoulders down away from your ears","Arms stay straight","Ribs down, legs together"]),
+  K("lv_skin","Skin the Cat","reps",3,["lv_active"],0,["Tuck knees and rotate back through your arms","Go only as far as your shoulders allow","Reverse slowly to return"]),
+  K("lv_german","German Hang","hold",20,["lv_skin"],1,["Rotate through until your hips drop below the bar","Relax into the stretch, shoulders stay engaged","Come out the way you went in"]),
+  K("lv_tbl","Tuck Back Lever","hold",15,["lv_german"],1,["From German hang, lift hips until your back is level","Knees tight to chest","Arms locked straight"]),
+  K("lv_atbl","Advanced Tuck Back Lever","hold",12,["lv_tbl"],2,["Open the hip angle so your back is flat","Knees stay bent at 90°","Squeeze glutes"]),
+  K("lv_sbl","Straddle Back Lever","hold",8,["lv_atbl"],2,["Legs wide and straight","Body level with the floor","Push down hard through straight arms"]),
+  K("lv_bl","Full Back Lever","hold",8,["lv_sbl"],3,["Legs together, one straight line","Body horizontal, face down","Tendons adapt slowly: no rushing this one"]),
+  K("lv_tfl","Tuck Front Lever","hold",15,["lv_active","s:pull:4"],1,["Pull your straight arms down toward your hips","Knees to chest, back level with the floor","Shoulder blades pulled back and down"],{note:"Needs strict Pull-ups from the strength ladder first."}),
+  K("lv_atfl","Advanced Tuck Front Lever","hold",12,["lv_tfl"],2,["Flatten your back, hips open to 90°","Knees bent, shins parallel to the floor","Keep elbows locked"]),
+  K("lv_olfl","One-Leg Front Lever","hold",8,["lv_atfl"],2,["One leg straight, one tucked","Switch the straight leg each set","Hips stay level, no sagging"]),
+  K("lv_sfl","Straddle Front Lever","hold",6,["lv_olfl"],3,["Both legs straight and wide","Wider straddle makes it easier","Point toes, squeeze glutes"]),
+  K("lv_fl","Full Front Lever","hold",5,["lv_sfl"],3,["Legs together, body straight and horizontal","Pull the bar toward your hips","The skill most people chase for years"]),
+  // Planche
+  K("pl_crow","Crow Pose","hold",30,[],0,["Hands shoulder width, knees on the backs of your arms","Lean forward until your feet float","Look slightly ahead, not down"]),
+  K("pl_lean","Planche Lean","hold",30,[],0,["Push-up position, fingers turned out","Lean your shoulders past your wrists","Round your upper back and push the floor away"]),
+  K("pl_elbow","Elbow Lever","hold",15,["pl_crow"],1,["Elbows dig into your hips","Lean forward until your body is level","Legs straight, toes pointed"]),
+  K("pl_frog","Straight-Arm Frog Stand","hold",20,["pl_crow","pl_lean"],1,["Like crow, but arms locked straight","Knees rest on the backs of your arms","Lean until the feet float"]),
+  K("pl_tuck","Tuck Planche","hold",12,["pl_frog","s:push:4"],2,["Knees pulled to chest, off your arms","Arms straight, shoulders well ahead of your wrists","Back rounded, hips at shoulder height"],{note:"Needs Diamond Push-ups from the strength ladder first."}),
+  K("pl_atuck","Advanced Tuck Planche","hold",10,["pl_tuck"],2,["Flatten your back so hips rise to shoulder height","Knees stay bent","Lean even further forward"]),
+  K("pl_tuckpu","Tuck Planche Push-up","reps",3,["pl_tuck"],3,["Hold the tuck planche, then bend your elbows","Keep the forward lean the whole rep","Press back to straight arms"]),
+  K("pl_strad","Straddle Planche","hold",5,["pl_atuck"],3,["Legs wide and straight","Body level, held only on your hands","A long-term goal: years for most people"]),
+  // Core
+  K("co_pike","Pike Compression Lifts","reps",10,[],0,["Sit in a pike, hands beside your knees","Lift your heels by squeezing your hip flexors","Knees stay locked straight"],{note:"Compression strength is the key to presses, V-sits and the manna."}),
+  K("co_hlr","Hanging Leg Raise","reps",10,["lv_active"],1,["Dead hang, no swing","Raise straight legs to hip height or higher","Lower slowly"]),
+  K("co_t2b","Toes-to-Bar","reps",8,["co_hlr"],1,["Pull your shoulders down as you lift","Touch the bar with your toes","Control the descent, no kipping"]),
+  K("co_wiper","Windshield Wipers","reps",6,["co_t2b"],2,["Hold your toes up at the bar","Rotate your legs side to side","Count each side"]),
+  K("co_vsit","V-sit","hold",5,["co_pike","s:hollow:6"],2,["From an L-sit, lift your legs higher","Push hard through your hands","Lean shoulders back slightly"],{note:"Needs the L-sit from the strength ladder first."}),
+  K("co_df","Dragon Flag","reps",5,["s:hollow:7"],2,["Grip behind your head, body straight","Lower and raise as one piece","Don't bend at the hips"]),
+  K("co_manna","Manna Prep: High V-sit","hold",3,["co_vsit"],3,["Hands behind your hips, fingers back","Push your hips forward and up","Legs as high as you can get them"]),
+  // Human flag
+  K("fl_sp","Side Plank","hold",45,[],0,["Elbow under your shoulder","Hips high, body in a straight line","Stack your feet"],{side:true}),
+  K("fl_cph","Copenhagen Side Plank","hold",20,["fl_sp"],1,["Top leg on a bench, bottom leg free","Lift your hips into a straight line","Hard on the inner thigh, in a good way"],{side:true}),
+  K("fl_vert","Vertical Flag","hold",10,["fl_cph","s:pull:4"],1,["Bottom arm pushes, top arm pulls the pole","Body hangs vertical beside the pole","Shoulders stay stacked"],{note:"Needs strict Pull-ups from the strength ladder first."}),
+  K("fl_tuck","Tuck Flag","hold",8,["fl_vert"],2,["From vertical, tuck your knees","Tilt your body toward horizontal","Push-pull harder as you tilt"]),
+  K("fl_strad","Straddle Flag","hold",5,["fl_tuck"],3,["Legs wide and straight","Hips close to the pole","Body as horizontal as you can hold"]),
+  K("fl_full","Human Flag","hold",3,["fl_strad"],3,["Legs together, one straight line","Horizontal to the floor","Three seconds is a real flag"]),
+  // Bridge & mobility
+  K("br_glute","Glute Bridge Hold","hold",30,[],0,["Feet flat, knees bent","Squeeze glutes to lift your hips","Ribs down, don't arch your lower back"]),
+  K("br_table","Reverse Tabletop","hold",30,["br_glute"],0,["Hands behind you, fingers toward your feet","Lift your hips level with your shoulders","Let your head follow the line of your spine"]),
+  K("br_pike","Pike Fold","hold",30,[],0,["Legs straight, fold from your hips","Palms toward the floor","Relax and breathe into the stretch"]),
+  K("br_bridge","Full Bridge","hold",20,["br_table"],1,["Hands by your ears, fingers toward your shoulders","Press up and push your chest toward the wall behind you","Straighten your arms fully"],{note:"Shoulder and upper-back mobility from bridging is what lets a scorpion handstand happen."}),
+  K("br_pancake","Pancake Stretch","hold",30,["br_pike"],1,["Legs wide and straight","Fold forward from your hips, flat back","Walk your hands forward slowly"]),
+  K("br_walkdown","Wall Walk-Down to Bridge","reps",3,["br_bridge"],2,["Stand a step away from the wall, back to it","Reach back and walk your hands down the wall","Walk back up the same way"]),
+  K("br_standup","Bridge Stand-Up","reps",1,["br_walkdown"],3,["From a bridge, shift weight onto your feet","Drive your hips forward","Rise to standing without your hands"]),
+  // Legs
+  K("lg_wall","Wall Sit","hold",60,[],0,["Back on the wall, thighs parallel to the floor","Knees over ankles","Breathe through the burn"]),
+  K("lg_cossack","Cossack Squat","reps",8,["lg_wall"],1,["Wide stance, sit into one hip","Other leg straight, toes up","Heel of the bent leg stays down"],{side:true}),
+  K("lg_nordneg","Nordic Curl Negative","reps",5,[],1,["Ankles anchored, kneel upright","Lower as slowly as you can","Catch yourself with your hands"]),
+  K("lg_sissy","Sissy Squat","reps",8,["lg_wall"],2,["Hold a support, rise onto your toes","Knees travel forward as you lean back","Straight line from knees to head"]),
+  K("lg_nordic","Nordic Curl","reps",3,["lg_nordneg"],3,["Lower under control to the floor","Pull yourself back up with your hamstrings","Minimal hand push"])
+];
+const SK = Object.fromEntries(SKILLS.map(s=>[s.id,s]));
+const FOCUS_MAX = 2;
+
+const DAYS = {
+  push:{name:"Push Day",ex:["push","pike","dip","hollow"],blurb:"Chest, shoulders, triceps, then core."},
+  pull:{name:"Pull & Legs",ex:["pull","squat","hollow"],blurb:"Back, biceps and legs, then core."},
+  full:{name:"Core Six",ex:ORDER,blurb:"All six movements in one session."}
+};
+const ROTATION = ["push","pull","full"];
+const TIERS = ["Foundation","Core","Advanced","Elite"];
+const tierOf = i => i<2?0:i<4?1:i<6?2:3;
+const QUAL_NEEDED = 2;
+const RANKS = [["Rookie",0],["Regular",300],["Grinder",900],["Athlete",2000],["Street Pro",4000],["Bar Master",7000],["Legend",12000]];
+const CHALLENGES = [
+  {id:"pyramid",rank:1,name:"Push-up Pyramid",desc:"1-2-3-4-5-4-3-2-1 reps of your current push-up level. Rest only at the top of each step."},
+  {id:"hollowmin",rank:2,name:"Hollow Minute",desc:"Build a 60-second hollow hold total in as few breaks as you can."},
+  {id:"emom",rank:3,name:"Pull EMOM 8",desc:"Every minute on the minute for 8 minutes: 3 reps of your pull level."},
+  {id:"ladder",rank:4,name:"Core Six Ladder",desc:"1 rep of all six moves, then 2, then 3, up to 5. Holds count as 5 seconds per rep."},
+  {id:"skilllab",rank:5,name:"Skill Lab",desc:"10 minutes alternating your hardest handstand and L-sit variations. Fresh, short, perfect attempts."},
+  {id:"century",rank:6,name:"The Century",desc:"100 reps for time: 40 squats, 30 push-ups, 20 dips, 10 pull-ups, any order."}
+];
+const skDone = (s,id) => !!(s.skills[id] && s.skills[id].done);
+const BADGES = [
+  {id:"first",n:"First Session",d:"Finish a workout",t:0,ok:s=>s.sessions.length>=1},
+  {id:"firstskill",n:"Skill Unlocked",d:"Master your first skill",t:0,ok:s=>Object.values(s.skills).some(x=>x.done&&!x.placed)},
+  {id:"fullweek",n:"Full Week",d:"Hit every planned day in a week",t:1,ok:s=>bestWeekCount(s)>=Math.max(1,s.days.length)},
+  {id:"s10",n:"Ten Strong",d:"10 workouts",t:1,ok:s=>totalSessions(s)>=10},
+  {id:"upside",n:"Upside Down",d:"Freestanding handstand",t:2,ok:s=>skDone(s,"hs_free10")},
+  {id:"pullup",n:"First Pull-up",d:"Unlock the Pull-up",t:1,ok:s=>s.top.pull>=4},
+  {id:"streak4",n:"Month Locked",d:"4-week streak",t:2,ok:s=>weekStreak(s)>=4},
+  {id:"balanced",n:"Balanced",d:"All six ladders at level 4+",t:2,ok:s=>ORDER.every(k=>s.top[k]>=3)},
+  {id:"bridge",n:"Bendy",d:"Full bridge",t:1,ok:s=>skDone(s,"br_bridge")},
+  {id:"scorpion",n:"Scorpion",d:"Scorpion handstand",t:3,ok:s=>skDone(s,"hs_scorpion")},
+  {id:"hspu",n:"Press Upside Down",d:"Freestanding HSPU",t:3,ok:s=>skDone(s,"hs_freehspu")},
+  {id:"backlever",n:"Back Lever",d:"Full back lever",t:3,ok:s=>skDone(s,"lv_bl")},
+  {id:"frontlever",n:"Front Lever",d:"Full front lever",t:3,ok:s=>skDone(s,"lv_fl")},
+  {id:"planche",n:"Planche",d:"Tuck planche",t:2,ok:s=>skDone(s,"pl_tuck")},
+  {id:"flag",n:"Human Flag",d:"Full human flag",t:3,ok:s=>skDone(s,"fl_full")},
+  {id:"pistol",n:"Pistol",d:"Unlock the Pistol Squat",t:3,ok:s=>s.top.squat>=6},
+  {id:"muscleup",n:"Muscle-up",d:"Unlock the Muscle-up",t:3,ok:s=>s.top.pull>=7},
+  {id:"legend",n:"Legend",d:"Reach Legend rank",t:3,ok:s=>s.xp>=12000}
+];
+
+/* ---------- evidence (Learn tab) ---------- */
+const EVIDENCE = [
+  {g:"study",title:"Bodyweight progressions build real strength",
+   body:"In a 4-week trial, men who trained progressively harder push-up variations improved their bench press 1RM about as much as a group that trained on the bench press. The trial was small (23 people) and short.",
+   app:"Strength ladders replace adding weight to a bar: you move to a harder variation instead.",
+   src:[["Kotarsky et al. 2018, J Strength Cond Res","https://pubmed.ncbi.nlm.nih.gov/29466268/"]]},
+  {g:"study",title:"Rest long enough between sets",
+   body:"A 2024 meta-analysis found a small muscle-growth advantage for resting more than 60 seconds between sets, with no clear extra benefit past about 90 seconds. An earlier review found both short and long rests can work.",
+   app:"The rest timer defaults to 90 seconds. Go longer for hard skill attempts.",
+   src:[["Singer et al. 2024, Frontiers in Sports and Active Living","https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2024.1429789/pdf"],["Grgic et al. 2017, systematic review","https://researchgate.net/profile/Brad_Schoenfeld/publication/317832672_The_effects_of_short_versus_long_inter-set_rest_intervals_in_resistance_training_on_measures_of_muscle_hypertrophy_A_systematic_review/links/59a010ad0f7e9b18359db18f/The-effects-of-short-versus-long-inter-set-rest-intervals-in-resistance-training-on-measures-of-muscle-hypertrophy-A-systematic-review.pdf"]]},
+  {g:"study",title:"Weekly volume matters more than how you split it",
+   body:"A meta-analysis of 25 studies found similar muscle growth whether a muscle was trained once or several times a week, as long as total weekly sets matched.",
+   app:"You can pick any training days. The rotation spreads the six movements across your week so each gets enough sets.",
+   src:[["Schoenfeld, Grgic & Krieger 2019, J Sports Sci","https://pubmed.ncbi.nlm.nih.gov/?term=Schoenfeld+Grgic+Krieger+2019+training+frequency+hypertrophy"]]},
+  {g:"coach",title:"Practise skills first, while you're fresh",
+   body:"Calisthenics coaching texts put balance and static skills at the start of a session, before strength work, because they need a fresh nervous system and clean attempts.",
+   app:"Every workout opens with your skill block, before the strength ladders.",
+   src:[["Steven Low, Overcoming Gravity","https://www.boostcamp.app/coaches/steve-low/overcoming-gravity"]]},
+  {g:"coach",title:"Earn each progression before moving on",
+   body:"Progression charts ask for clean, repeatable holds at one stage before the next. One book-linked standard is 3 × 30 seconds of a half-layout front lever before training the full lever. Coaches also stress that straight-arm work loads tendons, which adapt more slowly than muscle.",
+   app:"A skill is mastered after you pass its test in 2 separate sessions. Targets are set conservatively.",
+   src:[["Bullbarfit, calisthenics progression chart","https://bullbarfit.com/blogs/updates/the-calisthenics-progression-chart-most-people-need-but-almost-nobody-uses"]]},
+  {g:"coach",title:"The handstand order",
+   body:"Coaching sources agree on the sequence: chest-to-wall line, then weight shifts and shoulder taps (supported first), then freestanding holds, then handstand push-ups once the line is consistent.",
+   app:"The Handstand tree follows that order, and shoulder taps unlock before freestanding work.",
+   src:[["StrongFirst, journey to the handstand push-up","https://www.strongfirst.com/journey-handstand-push-part-2/"],["TWL, handstand progressions","https://blog.twl.com.au/?p=28993"]]},
+  {g:"coach",title:"Scorpion needs a backbend, not just a handstand",
+   body:"Scorpion guides start with a stable inversion, then add a wall-supported backbend before going freestanding. They name shoulder and upper-back mobility as the prerequisite.",
+   app:"Wall Scorpion only unlocks once you have a Full Bridge from the Bridge tree.",
+   src:[["Wall-supported scorpion guide","https://daniwinks.squarespace.com/bendy-blog/how-to-wall-supported-scorpion-pose"]]}
+];
+
+/* ---------- icons ---------- */
+const I = {
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>',
+  stop:'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+  bolt:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
+  star:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>',
+  up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>',
+  flame:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-6 1-9.5z"/></svg>',
+  target:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+  bars:'<svg viewBox="0 0 160 120" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round"><path d="M10 20h140M40 20v90M120 20v90M10 70h50M100 70h50"/></svg>'
+};
+const G = d => `<svg class="gl" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const GLYPH = {
+  hs:G('<path d="M20 5v17M20 10l-7-5M20 10l7-5M20 21L10 34M20 21l10 13"/><circle cx="20" cy="30" r="4" fill="currentColor" stroke="none"/>'),
+  lv:G('<path d="M5 6h30M13 6v12M5 20h24"/><circle cx="33" cy="20" r="4" fill="currentColor" stroke="none"/>'),
+  pl:G('<path d="M5 17h22M24 17v16"/><circle cx="33" cy="16" r="4" fill="currentColor" stroke="none"/>'),
+  co:G('<path d="M6 8l12 24L34 10"/>'),
+  fl:G('<path d="M8 4v32M8 12h26"/>'),
+  br:G('<path d="M6 33C6 9 34 9 34 33"/>'),
+  lg:G('<path d="M14 5v17l10 11M14 22h20"/>')
+};
+const sm = (svg,px=16) =>svg.replace("<svg",`<svg width="${px}" height="${px}"`);
+
+/* ---------- utils ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad = n => String(n).padStart(2,"0");
+const dkey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const todayKey = () => dkey(new Date());
+const parseKey = k => { const [y,m,d] = k.split("-").map(Number); return new Date(y,m-1,d); };
+const mondayOf = d => { const x = new Date(d); x.setHours(0,0,0,0); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x; };
+const WD = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const WDL = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const fmtDate = k => { const d = parseKey(k); return `${WD[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`; };
+const mmss = s => `${Math.floor(s/60)}:${pad(Math.max(0,Math.floor(s%60)))}`;
+const lv = (ex,i) => EX[ex].levels[i];
+const unit = t => t==="hold" ? "sec" : "reps";
+const targetText = l => `${l.sets} × ${l.lo}–${l.hi}${l.t==="hold"?"s":" reps"}${l.side?" each side":""}`;
+const testText = s => s.t==="hold" ? `Hold ${s.v}s${s.side?" each side":""}` : `${s.v} clean rep${s.v===1?"":"s"}${s.side?" each side":""}`;
+const practiceText = s => s.t==="hold" ? "5 attempts · 60–90s rest · end each one at the first form break" : "4 sets of quality reps · 2 min rest · stop before form breaks";
+const rankOf = xp => { let i=0; RANKS.forEach((r,j)=>{ if(xp>=r[1]) i=j; }); return i; };
+const treeName = id => TREES.find(t=>t.id===id).name;
+
+/* ---------- state ---------- */
+const LS_KEY = "coresix.v1";
+function fresh(){
+  const z = () => Object.fromEntries(ORDER.map(k=>[k,0]));
+  return {v:2,onboarded:false,days:[1,3,5],rot:0,rest:90,top:z(),work:z(),qual:z(),qualDay:{},best:{},sessions:[],xp:0,badges:{},chDone:{},skills:{},focus:["hs_plank","lv_active"],arch:{n:0,reps:0,hold:0},active:null,updatedAt:0};
+}
+function migrate(s){
+  const f = fresh();
+  const o = Object.assign(f, s||{});
+  for (const k of ["top","work","qual"]) o[k] = Object.assign(fresh()[k], (s&&s[k])||{});
+  o.arch = Object.assign({n:0,reps:0,hold:0}, (s&&s.arch)||{});
+  o.skills = (s&&s.skills) || {};
+  o.qualDay = (s&&s.qualDay) || {};
+  o.focus = Array.isArray(s&&s.focus) ? s.focus.filter(id=>SK[id]) : ["hs_plank","lv_active"];
+  if (o.active && !o.active.skill) o.active.skill = {};
+  o.v = 2;
+  return o;
+}
+let state = fresh();
+try { const raw = localStorage.getItem(LS_KEY); if (raw) state = migrate(JSON.parse(raw)); } catch(e) {}
+function cacheLocal(){ try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch(e) {} }
+
+/* ---------- skill logic ---------- */
+function reqMet(r){
+  if (r.startsWith("s:")){ const [,ex,i] = r.split(":"); return state.top[ex] >= +i; }
+  return skDone(state, r);
+}
+function reqLabel(r){
+  if (r.startsWith("s:")){ const [,ex,i] = r.split(":"); return `${lv(ex,+i).n} (strength ladder)`; }
+  const s = SK[r]; return s.tree===SK[r].tree ? `${s.n}${""}` : s.n;
+}
+const skAvail = id => !skDone(state,id) && SK[id].req.every(reqMet);
+function skillStatus(id){ if (skDone(state,id)) return "done"; if (state.focus.includes(id)) return "focus"; if (skAvail(id)) return "avail"; return "lock"; }
+const depthCache = {};
+function depthOf(id){
+  if (depthCache[id]!=null) return depthCache[id];
+  const s = SK[id], inTree = s.req.filter(r=>!r.startsWith("s:") && SK[r].tree===s.tree);
+  return depthCache[id] = inTree.length ? 1 + Math.max(...inTree.map(depthOf)) : 0;
+}
+function treeCount(tid){ const all = SKILLS.filter(s=>s.tree===tid); return {done: all.filter(s=>skDone(state,s.id)).length, total: all.length}; }
+
+/* ---------- cloud sync (private per person) ---------- */
+let docRef = null, syncMode = "local", saveTimer = null, saving = false, again = false, booting = !state.onboarded;
+function setSync(m){
+  syncMode = m;
+  const el = document.getElementById("sync");
+  el.dataset.s = m;
+  el.textContent = {cloud:"Synced to your account",saving:"Saving…",local:"Saved on this device",offline:"Offline · saved on this device",error:"Couldn't sync · saved on this device"}[m] || "";
+}
+function save(){
+  state.updatedAt = Date.now();
+  trimForSize();
+  cacheLocal();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flush, 500);
+}
+async function flush(){
+  if (!docRef) return;
+  if (saving) { again = true; return; }
+  saving = true; setSync("saving");
+  try { await docRef.set({state: JSON.parse(JSON.stringify(state))}); setSync("cloud"); }
+  catch(e){
+    if (e && e.code === "unavailable") setTimeout(flush, 1500 + Math.random()*1500);
+    else setSync("error");
+  }
+  saving = false;
+  if (again) { again = false; flush(); }
+}
+function trimForSize(){
+  let size = JSON.stringify(state).length;
+  while (size > 200000 && state.sessions.length > 50){
+    const s = state.sessions.shift();
+    state.arch.n++; const t = sessTotals(s); state.arch.reps += t.reps; state.arch.hold += t.hold;
+    size = JSON.stringify(state).length;
+  }
+}
+async function connect(){
+  try {
+    if (!window.claude || !window.claude.use) { booting = false; setSync("local"); render(); return; }
+    const [user, db] = await Promise.all([claude.use("user"), claude.use("db")]);
+    if (!user || !db) { booting = false; setSync("local"); render(); return; }
+    const uid = await user.id();
+    if (!uid) { booting = false; setSync("local"); render(); return; }
+    docRef = db.doc("data/users/" + uid + "/state");
+    let timer = setTimeout(() => { setSync("offline"); if (booting){ booting=false; render(); } }, 10000);
+    docRef.onSnapshot(snap => {
+      if (!snap.metadata.fromCache) { clearTimeout(timer); if (!saving) setSync("cloud"); }
+      if (snap.metadata.hasPendingWrites) return;
+      const remote = snap.exists ? (snap.data()||{}).state : null;
+      if (remote && (remote.updatedAt||0) > (state.updatedAt||0)) {
+        state = migrate(JSON.parse(JSON.stringify(remote))); cacheLocal(); booting = false; render();
+      } else if (!snap.metadata.fromCache) {
+        if (state.onboarded && (!remote || (state.updatedAt||0) > (remote.updatedAt||0))) flush();
+        if (booting) { booting = false; render(); }
+      }
+    }, () => { clearTimeout(timer); docRef = null; setSync("error"); if (booting){ booting=false; render(); } });
+  } catch(e){ booting = false; setSync("local"); render(); }
+}
+
+/* ---------- derived stats ---------- */
+function sessTotals(s){
+  let reps=0, hold=0;
+  for (const k in s.ex){ const e=s.ex[k]; const l=lv(k,e.l); const sum=e.s.reduce((a,b)=>a+b,0); if(l.t==="hold") hold+=sum; else reps+=sum; }
+  for (const id in (s.sk||{})){ const sk=SK[id]; if(!sk) continue; const sum=s.sk[id].s.reduce((a,b)=>a+b,0); if(sk.t==="hold") hold+=sum; else reps+=sum; }
+  return {reps,hold};
+}
+function totalSessions(s){ return s.sessions.length + (s.arch?s.arch.n:0); }
+function weekCounts(s){
+  const m = {}, seen = new Set();
+  for (const x of s.sessions){ if (seen.has(x.d)) continue; seen.add(x.d); const w = dkey(mondayOf(parseKey(x.d))); m[w]=(m[w]||0)+1; }
+  return m;
+}
+function bestWeekCount(s){ const v = Object.values(weekCounts(s)); return v.length?Math.max(...v):0; }
+function weekStreak(s){
+  const need = Math.max(1, s.days.length), m = weekCounts(s);
+  let w = mondayOf(new Date()), n = 0;
+  if ((m[dkey(w)]||0) >= need) n++;
+  w.setDate(w.getDate()-7);
+  while ((m[dkey(w)]||0) >= need){ n++; w.setDate(w.getDate()-7); }
+  return n;
+}
+function lastSetsFor(ex, l){
+  for (let i=state.sessions.length-1;i>=0;i--){ const e = state.sessions[i].ex[ex]; if (e && e.l===l) return e.s; }
+  return null;
+}
+function lastSkillSets(id){
+  for (let i=state.sessions.length-1;i>=0;i--){ const e = (state.sessions[i].sk||{})[id]; if (e) return e.s; }
+  return null;
+}
+
+/* ---------- ui state ---------- */
+let tab = "today", skillMode = "trees", treeId = "hs", skillEx = "push", chartEx = "push", ob = null, sheet = null, confirmKey = null;
+let rest = null, holdRun = null, wakeLock = null;
+
+/* ---------- render ---------- */
+const view = document.getElementById("view");
+function render(){
+  renderHeader();
+  const nav = document.getElementById("nav");
+  if (booting){ nav.hidden = true; view.innerHTML = `<div class="card" style="margin-top:20px"><div class="eyebrow">Loading</div><p class="muted" style="margin:6px 0 0">Fetching your training log…</p></div>`; return; }
+  if (!state.onboarded){ nav.hidden = true; view.innerHTML = renderOnboarding(); return; }
+  nav.hidden = false;
+  nav.querySelectorAll("button").forEach(b => b.setAttribute("aria-current", String(b.dataset.tab===tab)));
+  view.innerHTML = tab==="today" ? (state.active ? renderWorkout() : renderToday())
+                 : tab==="skills" ? renderSkills()
+                 : tab==="progress" ? renderProgress()
+                 : tab==="learn" ? renderLearn() : renderPlan();
+  renderRest();
+}
+function renderHeader(){
+  const r = rankOf(state.xp), next = RANKS[r+1];
+  document.getElementById("rankName").textContent = RANKS[r][0];
+  document.getElementById("rankXp").textContent = `${state.xp.toLocaleString()} XP`;
+  const pct = next ? (state.xp-RANKS[r][1])/(next[1]-RANKS[r][1])*100 : 100;
+  document.getElementById("xpFill").style.width = Math.min(100,pct)+"%";
+}
+
+/* onboarding */
+function renderOnboarding(){
+  if (!ob || ob.step==null) ob = {step:0, days:[1,3,5], place:Object.fromEntries(ORDER.map(k=>[k,0])), focus:["hs_plank","lv_active"]};
+  const N = 4;
+  const steps = `<div class="steps">${Array.from({length:N},(_,i)=>`<i class="${i<=ob.step?"on":""}"></i>`).join("")}</div>`;
+  if (ob.step===0) return `<div class="stack ob">${steps}
+    <div style="margin-top:8px"><div class="eyebrow">Calisthenics, slow and steady</div><h1 style="margin-top:8px">Strength first.<br>Then the cool stuff.</h1>
+    <p class="lede">Each workout has two parts. <b>Skill trees</b> take you from wall planks to handstands, shoulder taps, handstand push-ups and the scorpion, plus levers, planche and the human flag. <b>Strength ladders</b> build the Core 6 that make those skills possible.</p></div>
+    <div class="six">${TREES.slice(0,6).map(t=>`<div class="cv-${t.id}">${t.name}<small>${SKILLS.filter(s=>s.tree===t.id).length} skills</small></div>`).join("")}</div>
+    <div class="card"><div class="eyebrow">How you level up</div><p style="margin:6px 0 0;font-size:14px">Pass a skill's test in two separate sessions and it's mastered. The next skills in the tree unlock. Some need strength first: the front lever waits for your first strict pull-up.</p></div>
+    <button class="btn btn-primary btn-block" data-act="obNext">Set up my week</button></div>`;
+  if (ob.step===1) return `<div class="stack ob">${steps}
+    <div style="margin-top:8px"><div class="eyebrow">Step 2 of ${N}</div><h1 style="margin-top:8px;font-size:26px">Which days do you train?</h1>
+    <p class="lede">Strength work rotates Push Day → Pull & Legs → Core Six across the days you pick. Your skill block comes first in every session. Three days is a strong start.</p></div>
+    <div class="days">${[1,2,3,4,5,6,0].map(d=>`<button data-act="obDay" data-d="${d}" aria-pressed="${ob.days.includes(d)}">${WD[d].slice(0,2)}</button>`).join("")}</div>
+    <p class="note">${ob.days.length} day${ob.days.length===1?"":"s"} a week${ob.days.length>4?". More than four can slow recovery for strength work.":""}</p>
+    <div class="row"><button class="btn" data-act="obBack">Back</button><button class="btn btn-primary" style="flex:1" data-act="obNext" ${ob.days.length?"":"disabled"}>Next</button></div></div>`;
+  if (ob.step===2) return `<div class="stack ob">${steps}
+    <div style="margin-top:8px"><div class="eyebrow">Step 3 of ${N}</div><h1 style="margin-top:8px;font-size:26px">Where are you starting?</h1>
+    <p class="lede">For each strength move, pick the hardest version you can do for the full target with clean form. When unsure, go one easier.</p></div>
+    <div class="card">${placementFields(ob.place,"ob")}</div>
+    <div class="row"><button class="btn" data-act="obBack">Back</button><button class="btn btn-primary" style="flex:1" data-act="obNext">Next</button></div></div>`;
+  const starters = SKILLS.filter(s=>s.req.length===0);
+  return `<div class="stack ob">${steps}
+    <div style="margin-top:8px"><div class="eyebrow">Step 4 of ${N}</div><h1 style="margin-top:8px;font-size:26px">Pick your first ${FOCUS_MAX} skills</h1>
+    <p class="lede">These are your focus skills. You practise them at the start of every workout. Already further along? You can mark skills you already have in the Skills tab.</p></div>
+    <div class="sk-grid">${starters.map(s=>{ const on = ob.focus.includes(s.id); return `<button class="sk tc${s.tier} cv-${s.tree} ${on?"focus":"avail"}" data-act="obFocus" data-id="${s.id}"><span class="st">${on?sm(I.target,12)+" Focus":treeName(s.tree)}</span><b>${s.n}</b><small>${testText(s)}</small>${GLYPH[s.tree]}</button>`; }).join("")}</div>
+    <div class="row"><button class="btn" data-act="obBack">Back</button><button class="btn btn-primary" style="flex:1" data-act="obDone">Start training</button></div></div>`;
+}
+function placementFields(place, prefix){
+  return ORDER.map(k=>`<div class="field"><label for="${prefix}-${k}">${EX[k].name}</label>
+    <select id="${prefix}-${k}" data-change="place" data-ex="${k}" data-prefix="${prefix}">${EX[k].levels.map((l,i)=>`<option value="${i}" ${place[k]===i?"selected":""}>L${i+1} · ${l.n} (${targetText(l)})</option>`).join("")}</select></div>`).join("");
+}
+
+/* today */
+function nextTrainDate(){ for (let k=1;k<=7;k++){ const d=new Date(); d.setDate(d.getDate()+k); if (state.days.includes(d.getDay())) return d; } return null; }
+function renderWeek(){
+  const mon = mondayOf(new Date()), tk = todayKey(), done = new Set(state.sessions.map(s=>s.d));
+  let h = "";
+  for (let i=0;i<7;i++){ const d = new Date(mon); d.setDate(mon.getDate()+i); const k = dkey(d);
+    h += `<div class="wd ${state.days.includes(d.getDay())?"plan":""} ${done.has(k)?"done":""} ${k===tk?"today":""}">${k===tk?"Today":WD[d.getDay()].slice(0,2)}<span class="n">${d.getDate()}</span><span class="pip"></span></div>`; }
+  return `<div class="week" aria-label="This week">${h}</div>`;
+}
+function renderToday(){
+  const now = new Date(), tk = todayKey();
+  const doneToday = state.sessions.filter(s=>s.d===tk);
+  const nextId = ROTATION[state.rot % ROTATION.length], next = DAYS[nextId];
+  const isTrain = state.days.includes(now.getDay());
+  const nd = nextTrainDate();
+  const exList = id => `<ul class="hero-list">
+    ${state.focus.length?`<li class="lbl">Skill block</li>${state.focus.map(f=>{ const s=SK[f]; return `<li class="tc${s.tier}"><span class="dia"></span><b>${s.n}</b><span class="t">${testText(s)}</span></li>`; }).join("")}<li class="lbl">Strength</li>`:""}
+    ${DAYS[id].ex.map(k=>{ const i=state.work[k], l=lv(k,i); return `<li class="tc${tierOf(i)}"><span class="dot"></span><b>${l.n}</b><span class="t">${targetText(l)}</span></li>`; }).join("")}</ul>`;
+  let hero;
+  if (doneToday.length){
+    const s = doneToday[doneToday.length-1];
+    hero = `<section class="hero done"><div class="bars">${I.bars}</div><div class="eyebrow">Today · ${WDL[now.getDay()]}</div><h1>Done. +${s.xp} XP</h1>
+      <p>${DAYS[s.w].name} is in the log. Next up: <b>${next.name}</b>${nd?` on ${WDL[nd.getDay()]}`:""}.</p>
+      <div class="hero-actions" style="margin-top:14px"><button class="btn btn-ghost btn-sm" data-act="swap">Train again anyway</button></div></section>`;
+  } else if (isTrain){
+    hero = `<section class="hero"><div class="bars">${I.bars}</div><div class="eyebrow">Today · ${WDL[now.getDay()]} · Session ${totalSessions(state)+1}</div><h1>${next.name}</h1><p>${next.blurb}</p>
+      ${exList(nextId)}
+      <div class="hero-actions"><button class="btn btn-primary btn-block" data-act="start" data-day="${nextId}">${sm(I.play)} Start ${next.name}</button><button class="btn btn-ghost btn-sm" data-act="swap">Swap workout</button></div></section>`;
+  } else {
+    hero = `<section class="hero rest"><div class="bars">${I.bars}</div><div class="eyebrow">Today · ${WDL[now.getDay()]}</div><h1>Rest day</h1>
+      <p>Muscles and tendons rebuild on days off. A few easy minutes of your skill drills is fine.${nd?` Next: <b>${next.name}</b> on ${WDL[nd.getDay()]}.`:""}</p>
+      <div class="hero-actions" style="margin-top:14px"><button class="btn btn-ghost btn-sm" data-act="swap">Train anyway</button></div></section>`;
+  }
+  const focusCard = `<section class="card"><div class="card-head"><h2>Skill focus</h2><button class="link" data-act="goTrees">Skill trees</button></div>
+    ${state.focus.length ? state.focus.map(id=>{ const s=SK[id], p=(state.skills[id]||{}).passes||0; return `<button class="unlock-row cv-${s.tree}" data-act="skill" data-id="${id}"><span class="mv">${treeName(s.tree)}</span><div class="nm"><b>${s.n}</b><small>Test: ${testText(s)}</small></div><div class="pips" aria-label="${p} of ${QUAL_NEEDED} passes">${Array.from({length:QUAL_NEEDED},(_,i)=>`<i class="${i<p?"on":""}"></i>`).join("")}</div></button>`; }).join("")
+      : `<p class="muted" style="margin:0;font-size:14px">No focus skills yet. Pick up to ${FOCUS_MAX} from the skill trees to practise at the start of each workout.</p>`}</section>`;
+  const rows = ORDER.map(k=>{
+    const t = state.top[k], max = EX[k].levels.length-1;
+    if (t>=max) return {html:`<div class="unlock-row cv-${k}"><span class="mv">${EX[k].mv}</span><div class="nm"><b>${lv(k,t).n}</b><small>Ladder mastered</small></div><span class="tier tc3">${sm(I.star,11)} Max</span></div>`, score:-1};
+    const q = state.qual[k], nl = lv(k,t+1);
+    return {score:q + (state.work[k]===t?0.5:0), html:`<div class="unlock-row cv-${k}"><span class="mv">${EX[k].mv}</span><div class="nm"><b>${nl.n}</b><small>Hit ${lv(k,t).hi}${lv(k,t).t==="hold"?"s":""} on all sets of ${lv(k,t).n}</small></div><div class="pips" aria-label="${q} of ${QUAL_NEEDED} sessions">${Array.from({length:QUAL_NEEDED},(_,i)=>`<i class="${i<q?"on":""}"></i>`).join("")}</div></div>`};
+  }).sort((a,b)=>b.score-a.score);
+  const r = rankOf(state.xp);
+  const fins = CHALLENGES.map(c=>{ const open = r>=c.rank; return `<div class="fin ${open?"":"locked"}"><span class="ic">${open?I.bolt:I.lock}</span><div><b>${c.name}</b><p>${open?c.desc:`Unlocks at ${RANKS[c.rank][0]} rank (${RANKS[c.rank][1].toLocaleString()} XP)`}</p></div></div>`; }).join("");
+  const mastered = Object.values(state.skills).filter(x=>x.done).length;
+  return `<div class="stack">${renderWeek()}${hero}
+    <div class="tiles"><div class="tile"><div class="v">${weekStreak(state)}<span style="font-size:14px"> wk</span></div><div class="l">Weekly streak</div></div><div class="tile"><div class="v">${mastered}<span style="font-size:14px">/${SKILLS.length}</span></div><div class="l">Skills mastered</div></div></div>
+    ${focusCard}
+    <section class="card"><div class="card-head"><h2>Strength unlocks</h2><button class="link" data-act="goLadders">All ladders</button></div>${rows.map(x=>x.html).join("")}</section>
+    <section class="card"><div class="card-head"><h2>Finishers</h2><span class="eyebrow">Optional · +75 XP</span></div>${fins}</section></div>`;
+}
+
+/* workout */
+function newEntry(n, vals, fallback){ return {sets:Array.from({length:n},(_,i)=> vals && vals[i]!=null ? vals[i] : fallback), done:Array(n).fill(false)}; }
+function skillEntry(id){ const s = SK[id], n = s.t==="hold"?5:4, last = lastSkillSets(id); return newEntry(n, last, s.t==="hold" ? Math.max(3, Math.round(s.v/2)) : Math.max(1, Math.ceil(s.v/2))); }
+function startWorkout(id){
+  const ex = DAYS[id].ex, data = {}, skill = {};
+  for (const k of ex){ const l = state.work[k], L = lv(k,l); data[k] = Object.assign({l}, newEntry(L.sets, lastSetsFor(k,l), L.lo)); }
+  for (const f of state.focus) skill[f] = skillEntry(f);
+  state.active = {w:id, d:todayKey(), started:Date.now(), ex, data, skill, warm:false, fin:null};
+  sheet = null; renderSheet(); tab = "today"; save(); render(); requestWake(); window.scrollTo({top:0});
+}
+function specOf(kind,id){
+  if (kind==="sk"){ const s = SK[id]; return {t:s.t, hi:s.v}; }
+  const l = lv(id, state.active.data[id].l); return {t:l.t, hi:l.hi};
+}
+function entryOf(kind,id){ return kind==="sk" ? state.active.skill[id] : state.active.data[id]; }
+function setRows(kind, id){
+  const e = entryOf(kind,id), sp = specOf(kind,id);
+  return e.sets.map((v,i)=>{
+    const running = holdRun && holdRun.kind===kind && holdRun.id===id && holdRun.i===i;
+    const lab = kind==="sk" ? (sp.t==="hold"?"Try":"Set") : "Set";
+    return `<div class="set ${e.done[i]?"done":""} ${v>=sp.hi?"hit":""}">
+      <span class="sn">${lab} ${i+1}<br><span class="top-chip">${kind==="sk"?"PASS":"TOP"}</span></span>
+      <div class="stepper"><button data-act="step" data-kind="${kind}" data-id="${id}" data-i="${i}" data-d="-1" aria-label="Less">−</button><output id="v-${kind}-${id}-${i}" class="num">${v}</output><button data-act="step" data-kind="${kind}" data-id="${id}" data-i="${i}" data-d="1" aria-label="More">+</button><span class="u">${unit(sp.t)}</span></div>
+      ${sp.t==="hold" && !e.done[i] ? `<button class="timer-btn ${running?"run":""}" data-act="hold" data-kind="${kind}" data-id="${id}" data-i="${i}">${running?I.stop+" Stop":I.play+" Time"}</button>` : `<span></span>`}
+      <button class="check" data-act="toggleSet" data-kind="${kind}" data-id="${id}" data-i="${i}" aria-label="${e.done[i]?"Undo":"Log"}">${I.check}</button></div>`;
+  }).join("");
+}
+function renderWorkout(){
+  const a = state.active, day = DAYS[a.w];
+  let doneN = 0, totalN = 0;
+  const all = [...a.ex.map(k=>a.data[k]), ...Object.values(a.skill)];
+  for (const e of all){ totalN += e.done.length; doneN += e.done.filter(Boolean).length; }
+  const st = new Date(a.started);
+  const warm = `<section class="card"><div class="card-head" style="margin-bottom:8px"><h2>Warm-up</h2><button class="check ${a.warm?"on":""}" data-act="warm" aria-label="Mark warm-up done">${I.check}</button></div>
+    <ul class="warm"><li><span class="num">1 min</span>Wrist circles, then rocking wrist stretches on all fours</li><li><span class="num">10 reps</span>Scapular push-ups and scapular pulls</li><li><span class="num">10 reps</span>Cat-cow and shoulder dislocates with a band or towel</li><li><span class="num">2 sets</span>An easy version of your first skill</li></ul></section>`;
+  const skillCards = Object.keys(a.skill).map(id=>{
+    const s = SK[id], rec = state.skills[id]||{}, p = rec.passes||0;
+    return `<article class="ex skill tc${s.tier} cv-${s.tree}"><div class="ex-top"><div><div class="eyebrow">${treeName(s.tree)} · Skill</div><h2>${s.n}</h2></div><span class="tier tc${s.tier}">${TIERS[s.tier]}</span></div>
+      <div class="target">Test: ${testText(s)}</div><div class="tempo">${practiceText(s)}</div>
+      <details class="cues"><summary>Form cues</summary><ul>${s.cues.map(c=>`<li>${c}</li>`).join("")}</ul>${s.note?`<p class="note">${s.note}</p>`:""}</details>
+      <div class="sets">${setRows("sk",id)}</div>
+      <div class="unlock-line"><span>Pass the test in ${QUAL_NEEDED} sessions to master it${rec.best?` · best ${rec.best}${s.t==="hold"?"s":""}`:""}</span><div class="pips">${Array.from({length:QUAL_NEEDED},(_,i)=>`<i class="${i<p?"on":""}"></i>`).join("")}</div></div></article>`;
+  }).join("");
+  const skillBlock = skillCards || `<section class="card"><p class="muted" style="margin:0 0 10px;font-size:14px">No focus skills picked. Choose up to ${FOCUS_MAX} in the skill trees and they'll appear here next workout.</p><button class="btn btn-sm" data-act="goTrees">Open skill trees</button></section>`;
+  const cards = a.ex.map(k=>{
+    const e = a.data[k], l = lv(k,e.l), t = tierOf(e.l), max = EX[k].levels.length-1;
+    const atTop = e.l===state.top[k];
+    const unlock = !atTop ? `<div class="unlock-line">Practising a lower level. Unlock progress counts on <b>${lv(k,state.top[k]).n}</b>.</div>`
+      : e.l>=max ? `<div class="unlock-line">Top of the ladder. Chase more reps and cleaner form.</div>`
+      : `<div class="unlock-line"><span>Next: <b>${lv(k,e.l+1).n}</b> · all sets at ${l.hi}${l.t==="hold"?"s":""}+</span><div class="pips">${Array.from({length:QUAL_NEEDED},(_,i)=>`<i class="${i<state.qual[k]?"on":""}"></i>`).join("")}</div></div>`;
+    return `<article class="ex tc${t} cv-${k}"><div class="ex-top"><div><div class="eyebrow">${EX[k].name} · Level ${e.l+1}/${max+1}</div><h2>${l.n}</h2></div><span class="tier tc${t}">${TIERS[t]}</span></div>
+      <div class="target">${targetText(l)}</div><div class="tempo">${l.tempo}</div>
+      <details class="cues"><summary>Form cues</summary><ul>${l.cues.map(c=>`<li>${c}</li>`).join("")}</ul></details>
+      <div class="sets">${setRows("ex",k)}</div>${unlock}</article>`;
+  }).join("");
+  const r = rankOf(state.xp), open = CHALLENGES.filter(c=>r>=c.rank);
+  const fin = open.length ? `<section class="card"><div class="card-head"><h2>Add a finisher</h2><span class="eyebrow">+75 XP</span></div>
+    ${open.map(c=>`<div class="fin"><span class="ic">${I.bolt}</span><div style="flex:1"><b>${c.name}</b><p>${c.desc}</p></div><button class="check ${a.fin===c.id?"on":""}" data-act="fin" data-id="${c.id}" aria-label="Mark ${c.name} done">${I.check}</button></div>`).join("")}</section>`
+    : `<section class="card"><div class="fin locked"><span class="ic">${I.lock}</span><div><b>Finishers unlock at Regular rank</b><p>${(RANKS[1][1]-state.xp).toLocaleString()} XP to go.</p></div></div></section>`;
+  const disc = confirmKey==="discard"
+    ? `<div class="card"><p style="margin:0 0 10px;font-weight:700">Discard this workout? Logged sets will be lost.</p><div class="row"><button class="btn" data-act="discardNo">Keep going</button><button class="btn btn-primary" data-act="discardYes">Discard</button></div></div>`
+    : `<button class="btn btn-ghost" data-act="discard">Discard workout</button>`;
+  return `<div class="stack"><div class="wk-head"><div><div class="eyebrow">In progress · started ${pad(st.getHours())}:${pad(st.getMinutes())}</div><h1>${day.name}</h1></div><div class="wk-count">${doneN}/${totalN} sets</div></div>
+    <div class="block-label"><span class="n">1</span><b>Warm-up</b><span class="s">5 min</span></div>${warm}
+    <div class="block-label"><span class="n">2</span><b>Skill block</b><span class="s">10–15 min · while you're fresh</span></div>${skillBlock}
+    <div class="block-label"><span class="n">3</span><b>Strength</b><span class="s">${day.name}</span></div>${cards}
+    <div class="block-label"><span class="n">4</span><b>Finisher</b><span class="s">Optional</span></div>${fin}
+    <section class="card"><div class="field" style="margin-top:0"><label for="sessNote">Session notes</label><textarea id="sessNote" class="notes-in" data-input="note" placeholder="How did it feel? Wrists, energy, what clicked…">${esc(a.note||"")}</textarea></div></section>
+    <button class="btn btn-primary btn-block" data-act="finish" ${doneN?"":"disabled"}>Finish workout</button>${disc}</div>`;
+}
+function finishWorkout(){
+  const a = state.active; if (!a) return;
+  const beforeRank = rankOf(state.xp), events = [];
+  let xp = 0; const rec = {d:a.d, w:a.w, ex:{}, sk:{}, xp:0};
+  // skills
+  for (const id of Object.keys(a.skill)){
+    const e = a.skill[id], s = SK[id]; if (!s) continue;
+    const logged = e.sets.filter((v,i)=>e.done[i]);
+    if (!logged.length) continue;
+    rec.sk[id] = {s:logged};
+    xp += logged.length*5;
+    const r = state.skills[id] = Object.assign({passes:0,best:0}, state.skills[id]||{});
+    const mx = Math.max(...logged);
+    if (r.best && mx > r.best){ xp += 15; events.push({type:"pr",text:`New best on ${s.n}: ${mx}${s.t==="hold"?"s":" reps"}`,t:s.tier}); }
+    if (mx > (r.best||0)) r.best = mx;
+    if (r.done) continue;
+    if (mx >= s.v){
+      if (r.lastPass === a.d){ events.push({type:"qual",text:`${s.n}: passed again. Passes count once per day.`,t:s.tier}); continue; }
+      r.lastPass = a.d; r.passes++; xp += 40;
+      if (r.passes >= QUAL_NEEDED){
+        r.done = true; r.date = a.d; xp += 150;
+        state.focus = state.focus.filter(f=>f!==id);
+        const opened = SKILLS.filter(x=>x.req.includes(id) && skAvail(x.id)).map(x=>x.id);
+        events.unshift({type:"skillmaster",id,opened,t:s.tier});
+      } else events.push({type:"qual",text:`${s.n}: test passed (${r.passes}/${QUAL_NEEDED}). One more session to master it.`,t:s.tier});
+    }
+  }
+  // strength
+  for (const k of a.ex){
+    const e = a.data[k], l = lv(k,e.l);
+    const logged = e.sets.filter((v,i)=>e.done[i]);
+    if (!logged.length) continue;
+    rec.ex[k] = {l:e.l, s:logged};
+    xp += logged.length*10;
+    const hits = logged.filter(v=>v>=l.hi).length; xp += hits*5;
+    const key = k+":"+e.l, mx = Math.max(...logged);
+    if (state.best[key] && mx > state.best[key]){ xp += 25; events.push({type:"pr",text:`New best on ${l.n}: ${mx}${l.t==="hold"?"s":" reps"}`,t:tierOf(e.l)}); }
+    if (!state.best[key] || mx > state.best[key]) state.best[key] = mx;
+    if (e.l===state.top[k] && logged.length>=l.sets && hits>=l.sets && e.l < EX[k].levels.length-1){
+      if (state.qualDay[k] === a.d){ events.push({type:"qual",text:`${l.n}: top of the range again. Unlock progress counts once per day.`,t:tierOf(e.l)}); continue; }
+      state.qualDay[k] = a.d;
+      state.qual[k]++;
+      if (state.qual[k] >= QUAL_NEEDED){
+        const before = SKILLS.filter(x=>skAvail(x.id)).map(x=>x.id);
+        state.top[k]++; state.work[k] = state.top[k]; state.qual[k] = 0; xp += 100;
+        const opened = SKILLS.filter(x=>skAvail(x.id) && !before.includes(x.id)).map(x=>x.id);
+        events.unshift({type:"unlock",k,lvl:state.top[k],t:tierOf(state.top[k]),opened});
+      } else events.push({type:"qual",text:`${l.n}: ${state.qual[k]}/${QUAL_NEEDED} sessions at the top. One more unlocks ${lv(k,e.l+1).n}.`,t:tierOf(e.l)});
+    }
+  }
+  if (a.warm) xp += 10;
+  xp += 50;
+  if (a.fin){ xp += 75; rec.fin = a.fin; state.chDone[a.fin] = (state.chDone[a.fin]||0)+1; events.push({type:"fin",text:`Finisher done: ${CHALLENGES.find(c=>c.id===a.fin).name}`}); }
+  if (a.note && a.note.trim()) rec.note = a.note.trim().slice(0, 500);
+  rec.xp = xp; state.xp += xp;
+  state.sessions.push(rec);
+  state.rot = (ROTATION.indexOf(a.w)+1) % ROTATION.length;
+  state.active = null;
+  const newBadges = [];
+  for (const b of BADGES){ if (!state.badges[b.id] && b.ok(state)){ state.badges[b.id] = todayKey(); newBadges.push(b); } }
+  const afterRank = rankOf(state.xp);
+  stopRest(); holdRun = null; releaseWake();
+  save();
+  sheet = {kind:"summary", xp, events, newBadges, rankUp: afterRank>beforeRank ? afterRank : null};
+  render(); renderSheet();
+  if (events.some(e=>e.type==="unlock"||e.type==="skillmaster") || newBadges.length || sheet.rankUp!=null) confetti();
+}
+
+/* skills tab */
+function renderSkills(){
+  const mode = `<div class="mode"><button data-act="skillMode" data-m="trees" aria-pressed="${skillMode==="trees"}">Skill trees</button><button data-act="skillMode" data-m="ladders" aria-pressed="${skillMode==="ladders"}">Strength ladders</button></div>`;
+  return `<div class="stack"><div><div class="eyebrow">Skills</div><h1 class="page-title">${skillMode==="trees"?"Unlock the cool stuff":"Climb all six"}</h1>
+    <p class="note">${skillMode==="trees" ? `Pass a skill's test in ${QUAL_NEEDED} separate sessions to master it and open what comes next. Up to ${FOCUS_MAX} focus skills at a time.` : `Hit the top of the range on every set, in ${QUAL_NEEDED} separate sessions, to unlock the next rung. Tap any unlocked level to train it.`}</p></div>
+    ${mode}${skillMode==="trees" ? renderTrees() : renderLadders()}</div>`;
+}
+function renderTrees(){
+  const tabs = TREES.map(t=>{ const c = treeCount(t.id); return `<button class="cv-${t.id}" data-act="tree" data-id="${t.id}" aria-pressed="${treeId===t.id}">${t.name}<small>${c.done}/${c.total}</small></button>`; }).join("");
+  const tr = TREES.find(t=>t.id===treeId), nodes = SKILLS.filter(s=>s.tree===treeId);
+  const maxD = Math.max(...nodes.map(n=>depthOf(n.id)));
+  let stages = "";
+  for (let d=0; d<=maxD; d++){
+    const row = nodes.filter(n=>depthOf(n.id)===d);
+    stages += `<div class="stage"><div class="stage-h"><span class="n">${d+1}</span><span class="l">Stage ${d+1}${d===0?" · start here":""}</span></div><div class="sk-grid">${row.map(skillCard).join("")}</div></div>`;
+  }
+  const c = treeCount(treeId);
+  return `<div class="tree-tabs" role="group" aria-label="Skill trees">${tabs}</div>
+    <section class="tree-head cv-${tr.id}"><h2>${tr.name}</h2><p>${tr.blurb}</p><span class="cnt">${c.done} of ${c.total} mastered</span>${GLYPH[tr.id]}</section>
+    <section class="card">${stages}</section>`;
+}
+function skillCard(s){
+  const st = skillStatus(s.id), rec = state.skills[s.id]||{};
+  const label = st==="done" ? sm(I.check,12)+" Mastered" : st==="focus" ? sm(I.target,12)+` Focus · ${rec.passes||0}/${QUAL_NEEDED}` : st==="avail" ? "Ready to train" : sm(I.lock,12)+" Locked";
+  const sub = st==="lock" ? `Needs ${s.req.filter(r=>!reqMet(r)).map(reqLabel).join(" + ")}` : testText(s);
+  return `<button class="sk tc${s.tier} cv-${s.tree} ${st}" data-act="skill" data-id="${s.id}"><span class="st">${label}</span><b>${s.n}</b><small>${sub}</small>${GLYPH[s.tree]}</button>`;
+}
+function renderLadders(){
+  const tabs = ORDER.map(k=>`<button class="cv-${k}" data-act="skillEx" data-ex="${k}" aria-pressed="${skillEx===k}">${EX[k].mv}<small>L${state.top[k]+1}/${EX[k].levels.length}</small></button>`).join("");
+  const k = skillEx, top = state.top[k], work = state.work[k];
+  const nodes = EX[k].levels.map((l,i)=>{
+    const t = tierOf(i), got = i<=top, mystery = i>top+2;
+    const cls = `node tc${t} ${got?"got":"lock"} ${i===work?"cur":""}`;
+    const right = i===work ? `<span class="badge-w">Training</span>` : got ? `<span class="tier tc${t}">${TIERS[t]}</span>`
+      : i===top+1 ? `<div class="pips">${Array.from({length:QUAL_NEEDED},(_,j)=>`<i class="${j<state.qual[k]?"on":""}"></i>`).join("")}</div>` : `<span class="tier tc${t}">${TIERS[t]}</span>`;
+    const best = state.best[k+":"+i];
+    const sub = got ? `${targetText(l)}${best?` · best ${best}${l.t==="hold"?"s":""}`:""}` : i===top+1 ? `Next unlock · ${targetText(l)}` : mystery ? `Locked ${TIERS[t].toLowerCase()} move` : `Locked · ${targetText(l)}`;
+    return `<button class="${cls}" data-act="node" data-ex="${k}" data-l="${i}"><span class="orb">${got? i+1 : I.lock}</span><span class="nt"><b>${mystery?"? ? ?":l.n}</b><small>${sub}</small></span>${right}</button>`;
+  }).join("");
+  return `<div class="ladder-tabs">${tabs}</div>
+    <section class="card cv-${k}"><div class="card-head"><h2>${EX[k].name}</h2><span class="eyebrow">${top+1} of ${EX[k].levels.length} unlocked</span></div><div class="ladder">${nodes}</div></section>`;
+}
+function skillSheet(id){
+  const s = SK[id], st = skillStatus(id), rec = state.skills[id]||{};
+  const reqs = s.req.length ? `<div><div class="eyebrow" style="margin-bottom:8px">Requires</div><ul class="req-list">${s.req.map(r=>{ const ok = reqMet(r); return `<li class="${ok?"ok":"no"}">${ok?I.check:I.lock}<span>${reqLabel(r)}</span></li>`; }).join("")}</ul></div>` : "";
+  const leadsTo = SKILLS.filter(x=>x.req.includes(id));
+  const leads = leadsTo.length ? `<p class="note" style="margin:0">Leads to: <b>${leadsTo.map(x=>x.n).join(", ")}</b></p>` : `<p class="note" style="margin:0">End of this branch.</p>`;
+  let actions = "";
+  if (st==="avail"){
+    actions = state.focus.length < FOCUS_MAX ? `<button class="btn btn-primary btn-block" data-act="focusAdd" data-id="${id}">${sm(I.target)} Add to focus</button>`
+      : `<p class="note" style="margin:0">You already have ${FOCUS_MAX} focus skills. Swap one out:</p><div class="row">${state.focus.map(f=>`<button class="btn btn-sm" data-act="focusSwap" data-id="${id}" data-out="${f}">Replace ${SK[f].n}</button>`).join("")}</div>`;
+    actions += `<button class="btn btn-ghost btn-sm" data-act="skillHave" data-id="${id}">I can already do this</button>`;
+  } else if (st==="focus"){
+    actions = `<button class="btn btn-block" data-act="focusRemove" data-id="${id}">Remove from focus</button><button class="btn btn-ghost btn-sm" data-act="skillHave" data-id="${id}">I can already do this</button>`;
+  } else if (st==="done"){
+    actions = `<p class="note" style="margin:0">${rec.placed?"Marked as a skill you already had.":`Mastered ${rec.date?fmtDate(rec.date):""}.`}${rec.best?` Best: ${rec.best}${s.t==="hold"?"s":" reps"}.`:""}</p>`;
+  }
+  return `<div class="stack"><div class="ex-top"><div><div class="eyebrow">${treeName(s.tree)} · Stage ${depthOf(id)+1}</div><h2 style="margin-top:4px">${s.n}</h2></div><span class="tier tc${s.tier}">${TIERS[s.tier]}</span></div>
+    <div class="card"><div class="target" style="margin-top:0">Test: ${testText(s)}</div><div class="tempo">Practice: ${practiceText(s)}</div>
+      <ul style="margin:10px 0 0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:4px">${s.cues.map(c=>`<li>${c}</li>`).join("")}</ul>${s.note?`<p class="note">${s.note}</p>`:""}
+      ${st==="focus"&&rec.passes?`<p class="note">Passed ${rec.passes}/${QUAL_NEEDED}${rec.best?` · best ${rec.best}${s.t==="hold"?"s":""}`:""}</p>`:""}</div>
+    ${reqs}${leads}${actions}<button class="btn" data-act="closeSheet">Close</button></div>`;
+}
+function nodeSheet(k,i){
+  const l = lv(k,i), t = tierOf(i), top = state.top[k], got = i<=top, mystery = i>top+2;
+  const best = state.best[k+":"+i];
+  return `<div class="stack"><div class="ex-top"><div><div class="eyebrow">${EX[k].name} · Level ${i+1}</div><h2 style="margin-top:4px">${mystery?"Locked move":l.n}</h2></div><span class="tier tc${t}">${TIERS[t]}</span></div>
+    ${mystery ? `<p class="muted" style="margin:0">Keep climbing. This one reveals itself once you're two rungs away.</p>` : `
+    <div class="card"><div class="target" style="margin-top:0">${targetText(l)}</div><div class="tempo">${l.tempo}</div><ul style="margin:10px 0 0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:4px">${l.cues.map(c=>`<li>${c}</li>`).join("")}</ul>
+    ${best?`<p class="note">Your best single set: <b class="num">${best}${l.t==="hold"?"s":""}</b></p>`:""}</div>`}
+    ${got ? (state.work[k]===i ? `<p class="note" style="margin:0">This is your current training level for ${EX[k].name}.</p>` : `<button class="btn btn-primary btn-block" data-act="setWork" data-ex="${k}" data-l="${i}">Train this level</button><p class="note" style="margin:0">${i<top?"Stepping back is smart for form work. Unlock progress only counts on your highest level.":""}</p>`)
+      : i===top+1 ? `<p class="note" style="margin:0">Unlock: hit ${lv(k,top).hi}${lv(k,top).t==="hold"?"s":" reps"} on all ${lv(k,top).sets} sets of ${lv(k,top).n} in ${QUAL_NEEDED} sessions. Progress: ${state.qual[k]}/${QUAL_NEEDED}.</p>` : ""}
+    <button class="btn" data-act="closeSheet">Close</button></div>`;
+}
+
+/* progress */
+function renderProgress(){
+  let reps = state.arch.reps, hold = state.arch.hold;
+  for (const s of state.sessions){ const t = sessTotals(s); reps += t.reps; hold += t.hold; }
+  const mastered = Object.values(state.skills).filter(x=>x.done).length;
+  const tiles = `<div class="tiles">
+    <div class="tile"><div class="v">${totalSessions(state)}</div><div class="l">Workouts</div></div>
+    <div class="tile"><div class="v">${mastered}<span style="font-size:14px">/${SKILLS.length}</span></div><div class="l">Skills mastered</div></div>
+    <div class="tile"><div class="v">${reps.toLocaleString()}</div><div class="l">Total reps</div></div>
+    <div class="tile"><div class="v">${mmss(hold)}</div><div class="l">Time under hold</div></div></div>`;
+  const tbars = TREES.map(t=>{ const c = treeCount(t.id); return `<div class="tbar cv-${t.id}"><span>${t.name}</span><span class="tr"><i style="width:${c.done/c.total*100}%"></i></span><span class="num">${c.done}/${c.total}</span></div>`; }).join("");
+  const seg = ORDER.map(k=>`<button data-act="chartEx" data-ex="${k}" aria-pressed="${chartEx===k}">${EX[k].mv}</button>`).join("");
+  const hist = state.sessions.slice(-15).reverse().map(s=>`<div class="hrow"><b>${DAYS[s.w].name}</b><span class="x">+${s.xp} XP</span><span class="dt">${fmtDate(s.d)}${s.fin?` · ${CHALLENGES.find(c=>c.id===s.fin)?.name||"Finisher"}`:""}</span><span></span>
+    <span class="sm">${[...Object.keys(s.sk||{}).filter(id=>SK[id]).map(id=>`${SK[id].n} ${s.sk[id].s.join("·")}`), ...Object.keys(s.ex).map(k=>`${lv(k,s.ex[k].l).n} ${s.ex[k].s.join("·")}`)].join("  /  ")}</span>${s.note?`<span class="nt">“${esc(s.note)}”</span>`:""}</div>`).join("");
+  const prs = [];
+  for (const k of ORDER){ for (let i=EX[k].levels.length-1;i>=0;i--){ const b = state.best[k+":"+i]; if (b){ const l = lv(k,i); prs.push({cv:k, name:l.n, sub:`${EX[k].name} · level ${i+1}`, v:`${b}${l.t==="hold"?"s":""}`, rank:i}); break; } } }
+  SKILLS.filter(s=>(state.skills[s.id]||{}).best).sort((a,b)=>b.tier-a.tier).slice(0,6).forEach(s=>prs.push({cv:s.tree, name:s.n, sub:`${treeName(s.tree)} skill${skDone(state,s.id)?" · mastered":""}`, v:`${state.skills[s.id].best}${s.t==="hold"?"s":""}`}));
+  const prHtml = prs.length ? `<div class="prs">${prs.map(p=>`<div class="pr cv-${p.cv}"><span class="dot"></span><div><b>${p.name}</b><small>${p.sub}</small></div><span class="v">${p.v}</span></div>`).join("")}</div>` : `<p class="muted" style="margin:0">Your best sets show up here after your first workout.</p>`;
+  const badges = BADGES.map(b=>{ const on = !!state.badges[b.id]; return `<div class="bdg tc${b.t} ${on?"":"off"}"><span class="hex">${on?I.star:I.lock}</span>${b.n}<small>${b.d}</small></div>`; }).join("");
+  return `<div class="stack"><div><div class="eyebrow">Progress</div><h1 class="page-title">Your shape so far</h1></div>
+    ${tiles}
+    <section class="card"><div class="card-head"><h2>Skill trees</h2><span class="eyebrow">Mastered</span></div><div class="tbars">${tbars}</div></section>
+    <section class="card"><div class="card-head"><h2>Personal records</h2><span class="eyebrow">Best single set</span></div>${prHtml}</section>
+    <section class="card"><div class="card-head"><h2>Core Six balance</h2><span class="eyebrow">Level unlocked</span></div><div class="radar">${radarSVG()}</div></section>
+    <section class="card"><div class="card-head"><h2>Strength climb</h2><span class="eyebrow">Last 24 sessions</span></div><div class="seg">${seg}</div><div class="chart">${chartSVG(chartEx)}</div>
+      <p class="note">Each point is your level plus how far you got toward the top of its rep range that day. Steady upward steps mean the plan is working.</p></section>
+    <section class="card"><div class="card-head"><h2>Training calendar</h2><span class="eyebrow">16 weeks · ${weekStreak(state)} wk streak</span></div><div class="heat">${heatSVG()}</div></section>
+    <section class="card"><div class="card-head"><h2>Badges</h2><span class="eyebrow">${Object.keys(state.badges).length}/${BADGES.length}</span></div><div class="badges">${badges}</div></section>
+    <section class="card"><div class="card-head"><h2>Recent sessions</h2></div>${hist?`<div class="hist">${hist}</div>`:`<p class="muted" style="margin:0">Finish your first workout and it shows up here.</p>`}</section></div>`;
+}
+function radarSVG(){
+  const W=340,H=300,cx=170,cy=152,R=104,n=6;
+  const ang = i => -Math.PI/2 + i*2*Math.PI/n;
+  const pt = (i,r) => [cx+Math.cos(ang(i))*r, cy+Math.sin(ang(i))*r];
+  let g = "";
+  for (const f of [.25,.5,.75,1]) g += `<polygon points="${ORDER.map((_,i)=>pt(i,R*f).join(",")).join(" ")}" fill="none" stroke="var(--line)" stroke-width="1"/>`;
+  ORDER.forEach((_,i)=>{ const [x,y]=pt(i,R); g += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--line)"/>`; });
+  const vals = ORDER.map(k=>(state.top[k]+1)/EX[k].levels.length);
+  g += `<polygon points="${vals.map((v,i)=>pt(i,R*v).join(",")).join(" ")}" fill="color-mix(in srgb,var(--accent) 22%,transparent)" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  vals.forEach((v,i)=>{ const [x,y]=pt(i,R*v); g += `<circle cx="${x}" cy="${y}" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>`; });
+  ORDER.forEach((k,i)=>{ const [x,y]=pt(i,R+26); const anchor = Math.abs(x-cx)<5?"middle":x>cx?"start":"end";
+    const dx = anchor==="start"?-8:anchor==="end"?8:0;
+    g += `<text x="${x+dx}" y="${y-2}" text-anchor="${anchor}" font-size="12" font-weight="800" fill="var(--ink)" font-family="Manrope,system-ui,sans-serif">${EX[k].mv}</text><text x="${x+dx}" y="${y+12}" text-anchor="${anchor}" font-size="10.5" fill="var(--muted)" font-family="JetBrains Mono,monospace">L${state.top[k]+1}/${EX[k].levels.length}</text>`; });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Levels unlocked across the six movements">${g}</svg>`;
+}
+function chartSVG(k){
+  const pts = state.sessions.filter(s=>s.ex[k]).slice(-24).map(s=>{ const e=s.ex[k], l=lv(k,e.l), b=Math.max(...e.s); return {d:s.d, y:e.l + Math.min(1, b/l.hi), l:e.l, b}; });
+  if (!pts.length) return `<p class="muted" style="margin:6px 0">No ${EX[k].name.toLowerCase()} sets logged yet. Train a day that includes it and your climb appears here.</p>`;
+  const W=340,H=190,pl=34,pr=14,pt=12,pb=26;
+  const lo = Math.max(0, Math.floor(Math.min(...pts.map(p=>p.y)))), hi = Math.max(lo+2, Math.ceil(Math.max(...pts.map(p=>p.y))));
+  const X = i => pts.length===1 ? (pl+W-pr)/2 : pl + i*(W-pl-pr)/(pts.length-1);
+  const Y = v => pt + (1-(v-lo)/(hi-lo))*(H-pt-pb);
+  let g = "";
+  for (let v=lo; v<=hi; v++){ g += `<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-dasharray="${v===lo?"":"2 4"}"/><text x="${pl-8}" y="${Y(v)+4}" text-anchor="end" font-size="10.5" fill="var(--muted)" font-family="JetBrains Mono,monospace">L${v+1}</text>`; }
+  const line = pts.map((p,i)=>`${X(i)},${Y(p.y)}`).join(" ");
+  if (pts.length>1) g += `<polygon points="${X(0)},${Y(lo)} ${line} ${X(pts.length-1)},${Y(lo)}" fill="color-mix(in srgb,var(--accent) 14%,transparent)"/><polyline points="${line}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  pts.forEach((p,i)=>{ const last = i===pts.length-1; g += `<circle cx="${X(i)}" cy="${Y(p.y)}" r="${last?5.5:3}" fill="${last?"var(--accent)":"var(--surface)"}" stroke="var(--accent)" stroke-width="2"/>`; });
+  const lp = pts[pts.length-1], ll = lv(k,lp.l);
+  const lx = X(pts.length-1), anchor = lx > W-110 ? "end" : "start";
+  g += `<text x="${anchor==="end"?lx-8:lx+8}" y="${Math.max(pt+10,Y(lp.y)-10)}" text-anchor="${anchor}" font-size="11" font-weight="800" fill="var(--ink)" font-family="Manrope,system-ui,sans-serif">${ll.n} · ${lp.b}${ll.t==="hold"?"s":""}</text>`;
+  g += `<text x="${pl}" y="${H-6}" font-size="10.5" fill="var(--muted)" font-family="JetBrains Mono,monospace">${fmtDate(pts[0].d)}</text>`;
+  if (pts.length>1) g += `<text x="${W-pr}" y="${H-6}" text-anchor="end" font-size="10.5" fill="var(--muted)" font-family="JetBrains Mono,monospace">${fmtDate(lp.d)}</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${EX[k].name} level progression">${g}</svg>`;
+}
+function heatSVG(){
+  const weeks=16, c=14, gap=4, top=16, left=18, W = left + weeks*(c+gap), H = top + 7*(c+gap);
+  const start = mondayOf(new Date()); start.setDate(start.getDate()-(weeks-1)*7);
+  const done = {}; for (const s of state.sessions) done[s.d] = (done[s.d]||0)+1;
+  const tk = todayKey(); let g = "";
+  ["M","","W","","F","","S"].forEach((l,i)=>{ if(l) g += `<text x="0" y="${top+i*(c+gap)+11}" font-size="9.5" fill="var(--muted)" font-family="JetBrains Mono,monospace">${l}</text>`; });
+  for (let w=0; w<weeks; w++){
+    const wd = new Date(start); wd.setDate(start.getDate()+w*7);
+    if (wd.getDate()<=7) g += `<text x="${left+w*(c+gap)}" y="10" font-size="9.5" fill="var(--muted)" font-family="JetBrains Mono,monospace">${MON[wd.getMonth()]}</text>`;
+    for (let d=0; d<7; d++){
+      const day = new Date(wd); day.setDate(wd.getDate()+d); const k = dkey(day);
+      if (day > new Date()) continue;
+      const on = done[k], plan = state.days.includes(day.getDay());
+      g += `<rect x="${left+w*(c+gap)}" y="${top+d*(c+gap)}" width="${c}" height="${c}" rx="3.5" fill="${on?"var(--accent)":plan?"var(--surface-2)":"transparent"}" stroke="${k===tk?"var(--ink)":on?"none":"var(--line)"}" stroke-width="${k===tk?1.5:1}"/>`;
+    }
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Workout days over the last 16 weeks">${g}</svg>`;
+}
+
+/* learn */
+function renderLearn(){
+  const cards = EVIDENCE.map(e=>`<div class="ev-card"><span class="grade ${e.g}">${e.g==="study"?"Research study":"Coaching consensus"}</span><b>${e.title}</b><p>${e.body}</p><div class="app">In Core Six: ${e.app}</div>
+    <div class="src">${e.src.map(([t,u])=>`<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join(" · ")}</div></div>`).join("");
+  return `<div class="stack"><div><div class="eyebrow">Learn</div><h1 class="page-title">Why it's built this way</h1>
+    <p class="note">Every rule in the app comes from either a published study or common calisthenics coaching practice. Each card says which.</p></div>
+    <section class="card"><div class="card-head"><h2>Session order</h2><span class="eyebrow">45–60 min</span></div>
+      <div class="flow"><div><span>01</span>Warm-up<small>Wrists, shoulders, spine</small></div><div><span>02</span>Skills<small>Fresh nervous system, short perfect tries</small></div><div><span>03</span>Strength<small>Core 6 ladders, 3 hard sets</small></div><div><span>04</span>Finisher<small>Optional conditioning</small></div></div></section>
+    <section class="card"><div class="card-head"><h2>The evidence</h2><span class="eyebrow">${EVIDENCE.length} notes</span></div>${cards}</section>
+    <section class="card"><div class="card-head"><h2>Limits of the evidence</h2></div>
+      <p class="note" style="margin-top:0">Most strength studies are short, small and done on men who already lift. Very few test advanced calisthenics skills directly, so skill test targets here are coaching benchmarks, set on the conservative side. Wrist, elbow and shoulder tendons adapt slower than muscles: sharp or joint pain means stop and step back a stage. This is general training information, not medical advice.</p></section></div>`;
+}
+
+/* plan */
+function renderPlan(){
+  const placeDraft = ob && ob.planPlace ? ob.planPlace : null;
+  return `<div class="stack"><div><div class="eyebrow">Plan</div><h1 class="page-title">Your week</h1></div>
+    <section class="card"><div class="card-head"><h2>Training days</h2><span class="eyebrow">${state.days.length}/week</span></div>
+      <div class="days">${[1,2,3,4,5,6,0].map(d=>`<button data-act="day" data-d="${d}" aria-pressed="${state.days.includes(d)}">${WD[d].slice(0,2)}</button>`).join("")}</div>
+      <p class="note">Strength rotation: ${ROTATION.map((r,i)=>i===state.rot%3?`<b>${DAYS[r].name}</b> (next)`:DAYS[r].name).join(" → ")}. Your skill block runs every session.</p></section>
+    <section class="card"><div class="card-head"><h2>Rest timer</h2><span class="eyebrow num">${mmss(state.rest)}</span></div>
+      <div class="seg">${[60,90,120,150,180].map(s=>`<button data-act="rest" data-s="${s}" aria-pressed="${state.rest===s}">${mmss(s)}</button>`).join("")}</div>
+      <p class="note">Research supports at least 60 to 90 seconds. Take longer before hard skill attempts.</p></section>
+    <section class="card"><div class="card-head"><h2>Strength levels</h2>${placeDraft?"":`<button class="link" data-act="placeEdit">Adjust</button>`}</div>
+      ${placeDraft ? `${placementFields(placeDraft,"pp")}<p class="note warn">Saving sets each move's highest unlocked level to your pick and resets its unlock progress.</p><div class="row" style="margin-top:12px"><button class="btn" data-act="placeCancel">Cancel</button><button class="btn btn-primary" data-act="placeSave">Save levels</button></div>`
+        : `<p class="note" style="margin-top:0">${ORDER.map(k=>`${EX[k].name}: L${state.top[k]+1}`).join(" · ")}</p><p class="note">Use this if a level was set too high or low. Normal progress unlocks levels for you.</p>`}</section>
+    <section class="card"><div class="card-head"><h2>Backup</h2></div>
+      <p class="note" style="margin-top:0">Your log saves to your account automatically. You can also copy a backup to keep somewhere else, or paste one to restore.</p>
+      <div class="row" style="margin-top:10px"><button class="btn btn-sm" data-act="exportCopy">Copy backup</button><button class="btn btn-sm" data-act="importRun">Restore from pasted backup</button></div>
+      <div class="field"><label for="backupBox">Backup text</label><textarea id="backupBox" placeholder="Paste a backup here, then press Restore"></textarea></div></section>
+    <section class="card"><div class="card-head"><h2>Start over</h2></div>
+      ${confirmKey==="reset" ? `<p class="note warn" style="margin-top:0">This wipes every workout, level, skill, badge and XP point. It can't be undone.</p><div class="row" style="margin-top:10px"><button class="btn" data-act="resetNo">Cancel</button><button class="btn btn-primary" data-act="resetYes">Erase everything</button></div>`
+        : `<p class="note" style="margin-top:0">Clears your history and runs setup again.</p><button class="btn btn-sm" style="margin-top:10px" data-act="reset">Reset all data</button>`}</section></div>`;
+}
+
+/* sheets */
+function renderSheet(){
+  const root = document.getElementById("sheetRoot");
+  if (!sheet){ root.innerHTML = ""; return; }
+  let inner = "";
+  if (sheet.kind==="node") inner = nodeSheet(sheet.ex, sheet.l);
+  else if (sheet.kind==="skill") inner = skillSheet(sheet.id);
+  else if (sheet.kind==="swap") inner = `<div class="stack"><h2>Pick today's workout</h2>${ROTATION.map(id=>`<button class="card" style="text-align:left" data-act="start" data-day="${id}"><div class="eyebrow">${id===ROTATION[state.rot%3]?"Next in rotation":"Swap in"}</div><b style="font-size:16px">${DAYS[id].name}</b><p class="note" style="margin-top:2px">${DAYS[id].ex.map(k=>lv(k,state.work[k]).n).join(" · ")}</p></button>`).join("")}<button class="btn" data-act="closeSheet">Cancel</button></div>`;
+  else if (sheet.kind==="summary"){
+    const s = sheet, r = rankOf(state.xp), next = RANKS[r+1];
+    const openedText = ids => ids && ids.length ? ` Now open: ${ids.map(x=>SK[x].n).join(", ")}.` : "";
+    const unl = s.events.filter(e=>e.type==="unlock"||e.type==="skillmaster").map(e=>{
+      if (e.type==="skillmaster"){ const sk = SK[e.id]; return `<div class="unlocked tc${e.t} cv-${sk.tree}"><div class="eyebrow">Skill mastered · ${treeName(sk.tree)}</div><h3>${sk.n}</h3><p>${TIERS[e.t]} skill, +150 XP.${openedText(e.opened)||" Keep going in the tree."}</p></div>`; }
+      const l = lv(e.k,e.lvl); return `<div class="unlocked tc${e.t} cv-${e.k}"><div class="eyebrow">New move unlocked · ${TIERS[e.t]}</div><h3>${l.n}</h3><p>${EX[e.k].name} level ${e.lvl+1}. Target ${targetText(l)}.${openedText(e.opened)}</p></div>`; }).join("");
+    const rest = s.events.filter(e=>e.type!=="unlock"&&e.type!=="skillmaster").map(e=>`<div class="ev tc${e.t??0}"><span class="ic">${e.type==="pr"?I.up:e.type==="fin"?I.bolt:I.flame}</span><span>${e.text}</span></div>`).join("");
+    const bd = s.newBadges.map(b=>`<div class="ev tc${b.t}"><span class="ic">${I.star}</span><span>Badge earned: <b>${b.n}</b> · ${b.d}</span></div>`).join("");
+    const rk = s.rankUp!=null ? `<div class="unlocked" style="--tc:var(--accent)"><div class="eyebrow">Rank up</div><h3>${RANKS[s.rankUp][0]}</h3><p>${CHALLENGES.filter(c=>c.rank===s.rankUp).map(c=>`New finisher unlocked: ${c.name}.`).join(" ")||"Keep climbing."}</p></div>` : "";
+    const needFocus = state.focus.length < FOCUS_MAX && SKILLS.some(x=>skAvail(x.id)&&!state.focus.includes(x.id));
+    inner = `<div class="stack"><div><div class="eyebrow">Workout complete</div><div class="xp-big" style="margin-top:8px">+${s.xp} XP</div>
+      <p class="note">${next?`${(next[1]-state.xp).toLocaleString()} XP to ${next[0]}`:"Top rank reached"}</p></div>
+      ${unl}${rk}<div>${rest}${bd}${!rest && !bd && !unl && !rk ? `<div class="ev"><span class="ic">${I.check}</span><span>Every logged set counts. Same time next session, a little better.</span></div>`:""}</div>
+      ${needFocus?`<button class="btn btn-block" data-act="goTrees">Pick a new focus skill</button>`:""}
+      <button class="btn btn-primary btn-block" data-act="closeSheet">Done</button></div>`;
+  }
+  root.innerHTML = `<div class="scrim" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true">${inner}</div></div>`;
+}
+
+/* rest timer & holds */
+function startRest(){ rest = {end: Date.now()+state.rest*1000, total: state.rest*1000, over:false}; renderRest(); }
+function stopRest(){ rest = null; renderRest(); }
+function renderRest(){
+  const bar = document.getElementById("restbar");
+  if (!rest || !state.active || tab!=="today"){ bar.hidden = true; return; }
+  bar.hidden = false;
+  const left = Math.max(0, rest.end-Date.now());
+  document.getElementById("restTime").textContent = rest.over ? "Go" : mmss(Math.ceil(left/1000));
+  document.getElementById("restLabel").textContent = rest.over ? "Rest over · next set" : "Rest";
+  document.getElementById("restFill").style.width = (rest.over?100:(1-left/rest.total)*100)+"%";
+}
+let audioCtx = null;
+function beep(){
+  try { audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    [0,0.18,0.36].forEach((t,i)=>{ const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.frequency.value = i===2?1046:784; g.gain.setValueAtTime(0.0001,audioCtx.currentTime+t); g.gain.exponentialRampToValueAtTime(0.25,audioCtx.currentTime+t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+t+0.15); o.connect(g).connect(audioCtx.destination); o.start(audioCtx.currentTime+t); o.stop(audioCtx.currentTime+t+0.16); });
+  } catch(e){}
+  try { navigator.vibrate && navigator.vibrate([200,100,200]); } catch(e){}
+}
+setInterval(()=>{
+  if (rest && !rest.over && Date.now()>=rest.end){ rest.over = true; beep(); setTimeout(()=>{ if (rest && rest.over) stopRest(); }, 6000); }
+  if (rest) renderRest();
+  if (holdRun){ const el = document.getElementById(`v-${holdRun.kind}-${holdRun.id}-${holdRun.i}`); if (el) el.textContent = Math.floor((Date.now()-holdRun.start)/1000); }
+}, 250);
+async function requestWake(){ try { if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request("screen"); } catch(e){} }
+function releaseWake(){ try { wakeLock && wakeLock.release(); } catch(e){} wakeLock = null; }
+document.addEventListener("visibilitychange", ()=>{ if (document.visibilityState==="visible" && state.active) requestWake(); });
+const anyLeft = () => { const a = state.active; return [...a.ex.map(k=>a.data[k]), ...Object.values(a.skill)].some(e=>e.done.some(v=>!v)); };
+
+/* ---------- toast & confetti ---------- */
+function toast(msg){ const r = document.getElementById("toastRoot"); r.innerHTML = `<div class="toast" role="status"></div>`; r.firstChild.textContent = msg; clearTimeout(toast.t); toast.t = setTimeout(()=>{ r.innerHTML=""; }, 2600); }
+function confetti(){
+  if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cv = document.getElementById("fx"), ctx = cv.getContext("2d"), dpr = window.devicePixelRatio||1;
+  cv.width = innerWidth*dpr; cv.height = innerHeight*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+  const cs = getComputedStyle(document.documentElement), cols = ["--accent","--c-pink","--c-lav","--c-lime","--c-sky","--c-orange"].map(v=>cs.getPropertyValue(v).trim());
+  setTimeout(()=>ctx.clearRect(0,0,innerWidth,innerHeight), 4000);
+  const ps = Array.from({length:120},()=>({x:innerWidth/2+(Math.random()-.5)*80,y:innerHeight*0.35,vx:(Math.random()-.5)*12,vy:-Math.random()*12-4,r:Math.random()*Math.PI,s:5+Math.random()*6,c:cols[Math.floor(Math.random()*cols.length)]}));
+  let f = 0;
+  (function tick(){ ctx.clearRect(0,0,innerWidth,innerHeight);
+    for (const p of ps){ p.vy += .35; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += .15; ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2); ctx.restore(); }
+    if (++f < 150) requestAnimationFrame(tick); else ctx.clearRect(0,0,innerWidth,innerHeight); })();
+}
+
+/* ---------- actions ---------- */
+function closeSheetNow(){ sheet = null; renderSheet(); }
+const ACT = {
+  tab: b => { tab = b.dataset.tab; confirmKey = null; render(); window.scrollTo({top:0}); },
+  goTrees: () => { closeSheetNow(); tab = "skills"; skillMode = "trees"; render(); window.scrollTo({top:0}); },
+  goLadders: () => { tab = "skills"; skillMode = "ladders"; render(); window.scrollTo({top:0}); },
+  obNext: () => { ob.step++; render(); window.scrollTo({top:0}); },
+  obBack: () => { ob.step--; render(); },
+  obDay: b => { const d = +b.dataset.d; ob.days = ob.days.includes(d) ? ob.days.filter(x=>x!==d) : [...ob.days,d]; render(); },
+  obFocus: b => { const id = b.dataset.id; if (ob.focus.includes(id)) ob.focus = ob.focus.filter(x=>x!==id); else { ob.focus = [...ob.focus, id]; if (ob.focus.length>FOCUS_MAX) ob.focus.shift(); } render(); },
+  obDone: () => { state.days = ob.days.slice().sort(); for (const k of ORDER){ state.top[k] = ob.place[k]; state.work[k] = ob.place[k]; state.qual[k] = 0; } state.focus = ob.focus.slice(); state.onboarded = true; ob = null; tab = "today"; save(); render(); toast("You're set. Today's plan is ready."); },
+  start: b => startWorkout(b.dataset.day),
+  swap: () => { sheet = {kind:"swap"}; renderSheet(); },
+  warm: () => { state.active.warm = !state.active.warm; save(); render(); },
+  step: b => { const kind = b.dataset.kind, id = b.dataset.id, i = +b.dataset.i, e = entryOf(kind,id); if (e.done[i]) return;
+    const sp = specOf(kind,id), stepSize = sp.t==="hold" ? (sp.hi<=20?1:5) : 1;
+    e.sets[i] = Math.max(0, Math.min(999, e.sets[i] + (+b.dataset.d)*stepSize));
+    if (holdRun && holdRun.kind===kind && holdRun.id===id && holdRun.i===i) holdRun = null; save(); render(); },
+  toggleSet: b => { const kind = b.dataset.kind, id = b.dataset.id, i = +b.dataset.i, e = entryOf(kind,id);
+    if (holdRun && holdRun.kind===kind && holdRun.id===id && holdRun.i===i){ e.sets[i] = Math.floor((Date.now()-holdRun.start)/1000); holdRun = null; }
+    e.done[i] = !e.done[i];
+    if (e.done[i]){ if (anyLeft()) startRest(); else stopRest(); }
+    save(); render(); },
+  hold: b => { const kind = b.dataset.kind, id = b.dataset.id, i = +b.dataset.i, e = entryOf(kind,id);
+    if (holdRun && holdRun.kind===kind && holdRun.id===id && holdRun.i===i){ e.sets[i] = Math.floor((Date.now()-holdRun.start)/1000); holdRun = null; e.done[i] = true; if (anyLeft()) startRest(); save(); }
+    else { holdRun = {kind, id, i, start:Date.now()}; stopRest(); }
+    render(); },
+  restSkip: () => stopRest(),
+  restAdd: () => { if (rest){ if (rest.over){ rest.over=false; rest.end = Date.now(); } rest.end += 15000; rest.total += 15000; renderRest(); } },
+  fin: b => { state.active.fin = state.active.fin===b.dataset.id ? null : b.dataset.id; save(); render(); },
+  finish: () => finishWorkout(),
+  discard: () => { confirmKey = "discard"; render(); },
+  discardNo: () => { confirmKey = null; render(); },
+  discardYes: () => { state.active = null; confirmKey = null; holdRun = null; stopRest(); releaseWake(); save(); render(); toast("Workout discarded."); },
+  skillMode: b => { skillMode = b.dataset.m; render(); },
+  tree: b => { treeId = b.dataset.id; render(); },
+  skill: b => { sheet = {kind:"skill", id:b.dataset.id}; renderSheet(); },
+  focusAdd: b => { const id = b.dataset.id; if (!state.focus.includes(id) && state.focus.length < FOCUS_MAX) state.focus.push(id); if (state.active && !state.active.skill[id]) state.active.skill[id] = skillEntry(id); save(); closeSheetNow(); render(); toast(`${SK[id].n} added to your skill block.`); },
+  focusSwap: b => { const id = b.dataset.id, out = b.dataset.out; state.focus = state.focus.map(f=>f===out?id:f); if (state.active){ if (state.active.skill[out] && !state.active.skill[out].done.some(Boolean)) delete state.active.skill[out]; if (!state.active.skill[id]) state.active.skill[id] = skillEntry(id); } save(); closeSheetNow(); render(); toast(`Swapped in ${SK[id].n}.`); },
+  focusRemove: b => { const id = b.dataset.id; state.focus = state.focus.filter(f=>f!==id); if (state.active && state.active.skill[id] && !state.active.skill[id].done.some(Boolean)) delete state.active.skill[id]; save(); closeSheetNow(); render(); },
+  skillHave: b => { const id = b.dataset.id; state.skills[id] = Object.assign({passes:QUAL_NEEDED,best:0}, state.skills[id]||{}, {done:true, placed:true, date:todayKey()}); state.focus = state.focus.filter(f=>f!==id); if (state.active && state.active.skill[id] && !state.active.skill[id].done.some(Boolean)) delete state.active.skill[id]; save(); closeSheetNow(); render(); const opened = SKILLS.filter(x=>x.req.includes(id)&&skAvail(x.id)).map(x=>x.n); toast(opened.length?`Marked. Now open: ${opened.join(", ")}`:"Marked as mastered."); },
+  skillEx: b => { skillEx = b.dataset.ex; render(); },
+  node: b => { sheet = {kind:"node", ex:b.dataset.ex, l:+b.dataset.l}; renderSheet(); },
+  setWork: b => { const k = b.dataset.ex, l = +b.dataset.l; state.work[k] = l; if (state.active && state.active.data[k]){ const L = lv(k,l); state.active.data[k] = Object.assign({l}, newEntry(L.sets, lastSetsFor(k,l), L.lo)); } save(); closeSheetNow(); render(); toast(`Now training ${lv(k,l).n}.`); },
+  closeSheet: () => closeSheetNow(),
+  scrim: (b,e) => { if (e.target===b) closeSheetNow(); },
+  chartEx: b => { chartEx = b.dataset.ex; render(); },
+  day: b => { const d = +b.dataset.d; const n = state.days.includes(d) ? state.days.filter(x=>x!==d) : [...state.days,d]; if (!n.length){ toast("Keep at least one training day."); return; } state.days = n.sort(); save(); render(); },
+  rest: b => { state.rest = +b.dataset.s; save(); render(); },
+  placeEdit: () => { ob = {planPlace: Object.assign({}, state.top)}; render(); },
+  placeCancel: () => { ob = null; render(); },
+  placeSave: () => { for (const k of ORDER){ const v = ob.planPlace[k]; if (v!==state.top[k]){ state.top[k] = v; state.qual[k] = 0; state.work[k] = v; } } ob = null; save(); render(); toast("Levels updated."); },
+  exportCopy: () => { const txt = JSON.stringify(state); const box = document.getElementById("backupBox");
+    const fallback = () => { box.value = txt; box.select(); toast("Backup is in the box below. Copy it from there."); };
+    try { navigator.clipboard.writeText(txt).then(()=>toast("Backup copied."), fallback); } catch(e){ fallback(); } },
+  importRun: () => { const box = document.getElementById("backupBox"); try { const s = JSON.parse(box.value); if (!s || !s.top || !Array.isArray(s.sessions)) throw 0; state = migrate(s); state.onboarded = true; save(); render(); toast("Backup restored."); } catch(e){ toast("That text isn't a Core Six backup. Paste the whole thing."); } },
+  reset: () => { confirmKey = "reset"; render(); },
+  resetNo: () => { confirmKey = null; render(); },
+  resetYes: () => { state = fresh(); confirmKey = null; ob = null; tab = "today"; stopRest(); save(); render(); }
+};
+document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b) return; const fn = ACT[b.dataset.act]; if (fn) fn(b, e); });
+document.addEventListener("input", e => { const t = e.target.closest("[data-input='note']"); if (!t || !state.active) return; state.active.note = t.value; save(); });
+document.addEventListener("change", e => { const s = e.target.closest("[data-change='place']"); if (!s) return;
+  const target = s.dataset.prefix==="ob" ? ob.place : ob.planPlace; target[s.dataset.ex] = +s.value; });
+
+render();
+connect();
+</script>
+
+<script>
+/* installable-app shell: offline cache + keep data from being evicted */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+</script>
+</body>
+</html>
