@@ -381,6 +381,8 @@ textarea{font-size:12.5px;min-height:90px;resize:vertical}
 .up b{display:block;font-size:14.5px;line-height:1.2}
 .up small{font-size:12px;color:var(--muted)}
 .up .fig{--fb:color-mix(in srgb,var(--cv) 80%,#fff)}
+.extra{margin:16px 0 12px;padding:14px 16px;border-radius:22px;background:rgba(18,18,18,.08)} .extra b{display:block;font-size:21px;font-weight:800;letter-spacing:-.035em;line-height:1.1;margin:4px 0 5px}
+.hero p.why{margin-top:8px;font-size:13.5px}
 .hg{display:grid;grid-template-columns:92px 1fr;gap:14px;align-items:center;width:100%;text-align:left;margin:16px 0 4px;padding:10px;border-radius:24px;background:rgba(18,18,18,.08);color:var(--on)}
 .hg b{display:block;font-size:22px;font-weight:800;letter-spacing:-.035em;line-height:1.05;margin:2px 0 4px} .hg small{font-size:12.5px;color:var(--on-muted);font-weight:600}
 .gtag{background:#121212;color:#F5F3EF;border-radius:99px;padding:2px 8px;font-size:11px;font-weight:700;margin-left:4px}
@@ -901,6 +903,39 @@ function weeklySets(){
   return out;
 }
 
+/* ---------- extra workout on a rest day ----------
+   Picks the day whose body parts are freshest, won't get in the way of tomorrow, and is next in the plan when that's a tie. */
+const daysAgo = d => Math.round((parseKey(todayKey()) - parseKey(d))/864e5);
+const areaOf = k => Object.keys(AREAS).find(a=>AREAS[a].includes(k));
+const areaShare = id => { const o = {}; for (const k of DAYS[id].ex) o[areaOf(k)] = (o[areaOf(k)]||0)+1; return o; };
+function smartPick(){
+  const recent = state.sessions.filter(x=>daysAgo(x.d)>=0 && daysAgo(x.d)<=6), load = {}, last = {};
+  for (const x of state.sessions){ const ago = daysAgo(x.d), sets = {}; if (ago<0) continue;
+    for (const k in x.ex){ const a = areaOf(k); if (!a) continue; last[a] = Math.min(last[a]??999, ago); sets[a] = (sets[a]||0) + x.ex[k].s.length; }
+    if (ago<=2) for (const a in sets) load[a] = (load[a]||0) + Math.min(1, sets[a]/6) * [1.3,1,.25][ago]; } // 6 sets count as a full day for that area
+  const full = backWeek() && state.back.full, q = queue(), tm = new Date(); tm.setDate(tm.getDate()+1);
+  const trainTm = state.days.includes(tm.getDay()), after = id => { const i = q.indexOf(id); return full ? "full" : (i===0 ? q[1%q.length] : q[0]); };
+  const gl = openGoal() ? routeTo(state.goal).filter(ladderNow).map(r=>r.split(":")[1]) : [];
+  const cands = full ? ["full"] : [...new Set([...q,"upper","legs","asb"])];
+  const score = id => { const w = areaShare(id), t = trainTm ? areaShare(after(id)) : {}; let n = 0;
+    for (const a in w) n += w[a]*((load[a]||0) + (t[a]||0)*.35);
+    return n/DAYS[id].ex.length*3 + (q.includes(id) ? q.indexOf(id)*.5 : 1.5) - (gl.some(k=>DAYS[id].ex.includes(k)) ? .4 : 0); };
+  const id = cands.slice().sort((a,b)=>score(a)-score(b))[0], w = areaShare(id), tid = trainTm ? after(id) : null;
+  const dates = new Set(recent.map(x=>x.d)); let run = 0; while (dates.has(dkey(new Date(new Date().setDate(new Date().getDate()-1-run))))) run++;
+  const today = recent.some(x=>daysAgo(x.d)===0), shareOf = ok => Object.keys(w).filter(ok).reduce((n,a)=>n+w[a],0)/DAYS[id].ex.length, tired = shareOf(a=>(load[a]||0)>=.5) >= .4, tw = tid ? areaShare(tid) : {}, clash = shareOf(a=>tw[a]) >= .4;
+  const light = today || run>=2 || dates.size>=5 || tired || clash;
+  /* say why, in plain words */
+  const why = [], prev = state.sessions[state.sessions.length-1], main = Object.keys(w).sort((a,b)=>w[b]-w[a])[0], part = main.toLowerCase(), be = /s$/.test(part) ? "have" : "has";
+  const pw = prev ? areaShare(prev.w) : {};
+  if (prev && daysAgo(prev.d)<=1 && shareOf(a=>pw[a]) <= .4) why.push(`You did ${DAYS[prev.w].name} ${daysAgo(prev.d)?"yesterday":"today"}, so this mostly works other areas.`);
+  else if (last[main]==null) why.push(prev ? `You haven't trained your ${part} yet.` : "It's first in your plan.");
+  else if (last[main]>=2) why.push(`Your ${part} ${be} had ${last[main]} days off.`);
+  if (gl.some(k=>DAYS[id].ex.includes(k))) why.push(`It also moves you toward your ${skillStep(state.goal).n}.`);
+  if (backWeek()) why.push("You're easing back in, so it stays short.");
+  else if (light) why.push(today ? "Kept light because you already trained today." : run>=2 ? `Kept light because you've trained ${run} days in a row.` : dates.size>=5 ? "Kept light because you've had a big week." : tired ? "Kept light because those muscles worked in the last day or two." : `Kept light so you're fresh for ${DAYS[tid].name} tomorrow.`);
+  return {day:id, light, why:why.join(" "), rest: run>=5 || dates.size>=6};
+}
+
 /* ---------- goal routes ---------- */
 function routeTo(id){
   const out = [], seen = new Set();
@@ -1033,7 +1068,7 @@ function lastSkillSets(id){
 }
 
 /* ---------- ui state ---------- */
-let pick = {day:null, light:false};
+let pick = {day:null, light:false, why:""};
 let tab = "today", skillMode = "goals", treeId = "hs", skillEx = "push", chartEx = "push", ob = null, sheet = null, confirmKey = null;
 let rest = null, holdRun = null, wakeLock = null;
 
@@ -1127,21 +1162,23 @@ function renderToday(){
     ${pl.skills.length?`<li class="lbl">${g&&routeTo(g).includes(pl.skills[0])?"First, your next step":"First, something fun"} · about ${pl.skills.length*7} min</li>${pl.skills.map(f=>`<li class="cv-${SK[f].tree}">${pic(f,"th")}<b class="nm2">${SK[f].n}</b><span class="t">${testText(SK[f])}</span></li>`).join("")}<li class="lbl">Then ${d.name}</li>`:""}
     ${pl.ex.map(k=>{ const i=state.work[k], l=lv(k,i); return `<li class="cv-${k}">${pic(k+"_"+i,"th")}<b class="nm2">${l.n}${gk.includes(k)?` <span class="gtag">Goal</span>`:""}</b><span class="t">${pl.sets(k)} × ${l.lo}–${l.hi}${l.t==="hold"?"s":""}</span></li>`; }).join("")}
 </ul>`;
-  const sessionCard = head => `<section class="hero day" style="--hc:var(--${d.cv})">${dayCover(id)?`<div class="cover">${dayCover(id)}</div>`:`<div class="bars">${I.bars}</div>`}<div class="eyebrow">${head}</div><h1>${d.name}</h1><p class="mus">${d.mus} · about ${pl.min} min</p>
+  const sessionCard = head => `<section class="hero day" style="--hc:var(--${d.cv})">${dayCover(id)?`<div class="cover">${dayCover(id)}</div>`:`<div class="bars">${I.bars}</div>`}<div class="eyebrow">${head}</div><h1>${d.name}</h1><p class="mus">${d.mus} · about ${pl.min} min</p>${pick.day&&pick.why?`<p class="why">${pick.why}</p>`:""}
       ${backWeek()?`<p style="margin-top:10px"><span class="pill">${modeLabel(pl.mode)}</span></p>`:`<div class="seg2" role="group" aria-label="Session size"><button data-act="light" data-v="0" aria-pressed="${!pick.light}">Full session</button><button data-act="light" data-v="1" aria-pressed="${pick.light}">Light day</button></div>`}
       ${list}
       <div class="hero-actions"><button class="btn btn-primary btn-block" data-act="start" data-day="${id}">${sm(I.play)} Start ${pl.mode==="full"?"":"light "}session</button><button class="btn btn-ghost btn-sm" data-act="swap">Choose a different day</button></div></section>`;
+  const sp = smartPick(), extra = `<div class="extra"><span class="eyebrow">${sp.rest?"Rest is the better choice today, but if you must":"Want to train anyway?"}</span><b>${DAYS[sp.day].name}${sp.light||backWeek()?" · light":""}</b><p>${sp.why}</p></div>
+      <div class="hero-actions"><button class="btn btn-primary btn-block" data-act="smart">${sm(I.play)} Do ${DAYS[sp.day].name}</button><button class="btn btn-ghost btn-sm" data-act="swap">Choose something else</button></div>`;
   let hero;
-  if (pick.day) hero = sessionCard("You picked");
+  if (pick.day) hero = sessionCard(pick.why ? "Picked for today" : "You picked");
   else if (doneToday.length){
     const s = doneToday[doneToday.length-1];
     hero = `<section class="hero done"><div class="bars">${I.bars}</div><div class="eyebrow">Today · ${WDL[now.getDay()]}</div><h1>Done. +${s.xp} XP</h1>
       <p>${DAYS[s.w].name} is in the log.${nd?` Next up: <b>${DAYS[nd.id].name}</b> on ${WDL[nd.d.getDay()]}.`:""}</p>
-      <div class="hero-actions" style="margin-top:14px"><button class="btn btn-ghost btn-sm" data-act="swap">Train again anyway</button></div></section>`;
+      <div class="hero-actions" style="margin-top:14px"><button class="btn btn-ghost btn-sm" data-act="smart">Still got energy? Pick me something light</button></div></section>`;
   } else if (isTrain) hero = sessionCard(`Today · ${WDL[now.getDay()]} · Session ${totalSessions(state)+1}`);
   else hero = `<section class="hero rest">${dayCover("rest")?`<div class="cover">${dayCover("rest")}</div>`:`<div class="bars">${I.bars}</div>`}<div class="eyebrow">Today · ${WDL[now.getDay()]}</div><h1>Rest day</h1>
       <p>Muscles and tendons rebuild on days off. A few easy minutes on a goal is fine.${nd?` Next: <b>${DAYS[nd.id].name}</b> on ${WDL[nd.d.getDay()]}.`:""}</p>
-      <div class="hero-actions" style="margin-top:14px"><button class="btn btn-ghost btn-sm" data-act="swap">Train anyway</button></div></section>`;
+      ${extra}</section>`;
   const news = state.news ? `<section class="card"><div class="card-head" style="margin-bottom:6px"><h2>New: body-part days</h2></div><p class="note" style="margin-top:0">Your ${state.days.length} days now run <b>${SPLITS[curSplit()].seq.map(x=>DAYS[x].name).join(" → ")}</b>, with new exercises for each area. Your levels, skills and XP are unchanged.</p><div class="row" style="margin-top:12px"><button class="btn btn-sm btn-primary" data-act="newsOk">Got it</button><button class="btn btn-sm" data-act="tab" data-tab="plan">Change my split</button></div></section>` : "";
   const ups = up.filter(u=>dkey(u.d)!==tk).slice(0,3);
   const upCard = ups.length ? `<section class="card"><div class="card-head"><h2>Coming up</h2><button class="link" data-act="tab" data-tab="plan">Edit plan</button></div>${ups.map(u=>`<div class="up" style="--cv:var(--${DAYS[u.id].cv})">${pic(PHOTOS["day_"+u.id]?"day_"+u.id:DAYS[u.id].lead,"th")}<div><b>${DAYS[u.id].name}</b><small>${DAYS[u.id].mus}</small></div><small>${WD[u.d.getDay()]} ${u.d.getDate()}</small></div>`).join("")}</section>` : "";
@@ -1191,7 +1228,7 @@ function startWorkout(id){
   for (const k of pl.ex){ const l = state.work[k], L = lv(k,l); data[k] = Object.assign({l}, newEntry(pl.sets(k), pl.mode==="full" ? lastSetsFor(k,l) : null, L.lo)); }
   for (const f of pl.skills) skill[f] = skillEntry(f, pl.mode!=="full");
   state.active = {w:id, d:todayKey(), started:Date.now(), mode:pl.mode, ex:pl.ex.slice(), data, skill, warm:false, fin:null};
-  pick = {day:null, light:false};
+  pick = {day:null, light:false, why:""};
   sheet = null; renderSheet(); tab = "today"; save(); render(); requestWake(); window.scrollTo({top:0});
 }
 function specOf(kind,id){
@@ -1619,14 +1656,15 @@ function syncActive(){
 }
 function closeSheetNow(){ sheet = null; renderSheet(); }
 const ACT = {
-  tab: b => { if (b.dataset.tab!=="today" || tab==="today") pick = {day:null, light:false}; tab = b.dataset.tab; confirmKey = null; render(); window.scrollTo({top:0}); },
+  tab: b => { if (b.dataset.tab!=="today" || tab==="today") pick = {day:null, light:false, why:""}; tab = b.dataset.tab; confirmKey = null; render(); window.scrollTo({top:0}); },
   goTrees: () => { closeSheetNow(); tab = "skills"; skillMode = "trees"; render(); window.scrollTo({top:0}); },
   goGoals: () => { closeSheetNow(); tab = "skills"; skillMode = "goals"; render(); window.scrollTo({top:0}); },
   toLadder: b => { closeSheetNow(); tab = "skills"; skillMode = "ladders"; skillEx = b.dataset.ex; render(); window.scrollTo({top:0}); },
   goalSet: b => { state.goal = b.dataset.id; syncActive(); save(); closeSheetNow(); tab = state.active ? "today" : "skills"; skillMode = "goals"; render(); window.scrollTo({top:0}); toast(`Yes! ${skillStep(state.goal).n} is your goal. Here's the plan.`); },
   goalClear: () => { state.goal = null; syncActive(); save(); closeSheetNow(); render(); },
   light: b => { pick.light = b.dataset.v==="1"; render(); },
-  pickDay: b => { pick.day = b.dataset.id; closeSheetNow(); tab = "today"; render(); window.scrollTo({top:0}); },
+  smart: () => { const s = smartPick(); pick = {day:s.day, light:s.light, why:s.why}; render(); window.scrollTo({top:0}); },
+  pickDay: b => { pick = {day:b.dataset.id, light:pick.why ? false : pick.light, why:""}; closeSheetNow(); tab = "today"; render(); window.scrollTo({top:0}); },
   newsOk: () => { state.news = false; save(); render(); },
   split: b => { const id = b.dataset.id; state.split = recSplit(state.days.length)===id ? "auto" : id; state.queue = null; queue(); pick.day = null; save(); render(); toast(`${DAYS[nextDay()].name} is next.`); },
   backMode: b => { const v = b.dataset.v; state.back = v==="go" ? null : {start:todayKey(), full:v==="backfull"}; save(); render(); toast(v==="go" ? "Full sessions." : "Two easier weeks, starting today."); },
