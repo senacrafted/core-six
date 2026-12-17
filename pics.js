@@ -37,7 +37,7 @@ const Pics = (() => {
     const idx = JSON.parse(atob((await api("contents/pictures.json?ref="+tip)).content.replace(/\s/g,"")));
     const got = await pull(idx), have = await all(), g = gone(), tree = []; let sent = 0;
     const old = k => { if (idx[k] && idx[k].f) tree.push({path:idx[k].f, mode:"100644", type:"blob", sha:null}); };
-    for (const k in have) if (have[k].t > (idx[k] ? idx[k].t : 0)){ const b = await api("git/blobs", {content:await b64(have[k].buf), encoding:"base64"}); old(k); const f = `${k}.${have[k].t}.jpg`; tree.push({path:f, mode:"100644", type:"blob", sha:b.sha}); idx[k] = {f, t:have[k].t}; sent++; }
+    for (const k in have) if (!k.startsWith("unsorted_") && have[k].t > (idx[k] ? idx[k].t : 0)){ const b = await api("git/blobs", {content:await b64(have[k].buf), encoding:"base64"}); old(k); const f = `${k}.${have[k].t}.jpg`; tree.push({path:f, mode:"100644", type:"blob", sha:b.sha}); idx[k] = {f, t:have[k].t}; sent++; }
     for (const k in g) if (idx[k] && !idx[k].gone && g[k] > idx[k].t){ old(k); idx[k] = {t:g[k], gone:1}; sent++; }
     if (sent){
       tree.push({path:"pictures.json", mode:"100644", type:"blob", content:JSON.stringify(idx,null,1)});

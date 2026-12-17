@@ -41,10 +41,11 @@ button,.file{min-height:44px}.it.drop{outline:3px dashed var(--acc);outline-offs
 <li><b>Check the result.</b> Compare hands, feet and joint angles with the drawing, then save the picture from ChatGPT.</li>
 <li><b>Tap Add picture next to the same prompt.</b> It's in your app straight away. On a computer you can also drag it onto the prompt.</li></ol>
 <p class="mut" style="margin:14px 0 0">Start a new ChatGPT chat every 10 or so pictures and attach the character again. Long chats slowly drift away from the original look.</p></div>
+<div class="box web-only" id="sort" hidden></div>
 <div class="box web-only" id="gh"></div>
 <div class="box web-only"><h3 style="margin:0 0 8px;font-size:20px">Add or save many</h3>
 <div class="row"><label class="file quiet">Add many at once<input type="file" id="bulk" multiple accept="image/*,.zip,application/zip"></label><button id="zip">Save all my pictures</button></div>
-<p class="mut" style="margin:0;font-size:14px">When you add many at once, each file name has to start with its picture number, like 008.png. The file from "Save all my pictures" works too.</p></div>
+<p class="mut" style="margin:0;font-size:14px">Pick all your ChatGPT pictures at once. Names that start with the picture number, like 008.png, go straight to the right place; the rest wait here for you to sort. The file from "Save all my pictures" works too.</p></div>
 <div class="box loc-only"><ol>
 <li><b>Make your character first.</b> Copy prompt 001 and send it to ChatGPT. Ask for changes until you love it, then save it. This one picture keeps every other picture matching.</li>
 <li><b>For each move, attach two images:</b> your character sheet first, then the pose drawing shown here. (Each picture below says exactly what to attach.) Drag the drawing from this page into ChatGPT, or pick it from the folder <code>1 Pose references</code>.</li>
@@ -136,8 +137,9 @@ async function bulk(files){
   let ok = 0, bad = 0, lost = 0, last = null; const all = [];
   toast("Adding pictures…");
   for (const f of files){ if (/\.zip$/i.test(f.name) || /zip/.test(f.type)){ try { all.push(...await unzip(f)); } catch(e){ bad++; } } else all.push(f); }
-  for (const f of all){ const x = byName(f.name); if (!x){ lost++; continue; } try { await add(x, f); ok++; } catch(e){ bad++; last = e; } }
-  toast([`${ok} picture${ok===1?"":"s"} added.`, lost?`${lost} had no picture number in the name. Add ${lost===1?"it":"them"} with the button next to the prompt.`:"", bad?`${bad} couldn't be added.${last&&last.message!=="read"?" "+why(last):""}`:""].filter(Boolean).join(" "));
+  for (const f of all){ const x = byName(f.name); try { if (x){ await add(x, f); ok++; } else { const k = `unsorted_${Date.now()}_${lost}`, rec = await shrink(f, {kind:"wide"}); rec.name = f.name; await Pics.put(k, rec); keep(k, rec); lost++; } } catch(e){ bad++; last = e; } }
+  sorter();
+  toast([`${ok} picture${ok===1?"":"s"} added.`, lost?`${lost} without a number in the name ${lost===1?"is":"are"} waiting under Pictures to sort.`:"", bad?`${bad} couldn't be added.${last&&last.message!=="read"?" "+why(last):""}`:""].filter(Boolean).join(" "));
 }
 /* zip, read and write */
 const CRC = (() => { const t = new Uint32Array(256); for (let i=0;i<256;i++){ let c = i; for (let j=0;j<8;j++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[i] = c>>>0; } return b => { let c = -1; for (const v of b) c = t[(c^v)&255]^(c>>>8); return (c^-1)>>>0; }; })();
@@ -195,7 +197,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-gh]"
 let tt; function toast(t, label, fn){ const el = document.getElementById("toast"); el.textContent = t; if (label){ const b = document.createElement("button"); b.textContent = label; b.onclick = () => { el.hidden = true; fn(); }; el.append(b); } el.hidden = false; clearTimeout(tt); tt = setTimeout(()=>el.hidden = true, label?8000:5000); }
 
 const isDone = x => x.have || (WEB ? !!MINE[x.k] : S.done[x.k]);
-function count(){ const n = D.filter(isDone).length; document.getElementById("cnt").textContent = WEB ? `${n} of ${D.length} pictures added` : `${n} of ${D.length} pictures made`; document.getElementById("bar").style.width = n/D.length*100+"%"; const z = document.getElementById("zip"); z.disabled = !Object.keys(MINE).length; z.style.opacity = z.disabled ? .5 : 1; }
+function count(){ sorter(); const n = D.filter(isDone).length; document.getElementById("cnt").textContent = WEB ? `${n} of ${D.length} pictures added` : `${n} of ${D.length} pictures made`; document.getElementById("bar").style.width = n/D.length*100+"%"; const z = document.getElementById("zip"); z.disabled = !D.some(y=>MINE[y.k]); z.style.opacity = z.disabled ? .5 : 1; }
 function item(x){
   const att = x.kind==="character" ? "Attach nothing. Just send the prompt." : x.kind==="logo" ? "Attach: this image only" : x.kind==="wide" ? "Attach: your character (001)" : "Attach: 1. your character (001)  2. the pose drawing";
   const my = url[x.k], src = my || (x.ref ? encodeURI(x.ref) : "");
@@ -205,6 +207,16 @@ function item(x){
       :`<label class="ck"><input type="checkbox" data-k="${x.k}" ${isDone(x)?"checked":""} ${x.have?"disabled":""}> Done</label>`}</div>
     <details><summary>Read the prompt</summary><pre>${esc(prompt(x))}</pre></details></div>`;
 }
+/* pictures added without a number: pick what each one is */
+function sorter(){
+  const ks = Object.keys(MINE).filter(k=>k.startsWith("unsorted_")).sort(), el = document.getElementById("sort"); el.hidden = !ks.length; if (!ks.length) return;
+  const opts = D.map(x=>`<option value="${x.k}">${String(x.n).padStart(3,"0")} ${esc(x.name)}${MINE[x.k]?" (has one)":""}</option>`).join("");
+  el.innerHTML = `<h3 style="margin:0 0 8px;font-size:20px">Pictures to sort (${ks.length})</h3><p>These had no picture number in the name. Pick what each one shows.</p>` + ks.map(k=>`<div class="it" style="grid-template-columns:96px 1fr"><div class="rf"><img src="${url[k]}" alt="Picture to sort"></div><div><div class="nm" style="margin-bottom:8px">${esc(MINE[k].name||"")}</div><select data-sort="${k}" aria-label="What this picture shows" style="width:100%;font:inherit;background:var(--s2);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px"><option value="">Choose…</option>${opts}</select><div class="row"><button class="txt" data-unsort="${k}">Remove</button></div></div></div>`).join("");
+}
+async function place(k, to){ const rec = MINE[k], x = D.find(y=>y.k===to); rec.t = Date.now(); delete rec.name;
+  try { await Pics.put(to, rec); await Pics.store("readwrite", s => s.delete(k)); } catch(e){ return toast(why(e)); }
+  keep(to, rec); keep(k); tell(); send(); repaint(x); sorter(); toast(`${x.name} is in your app.`); }
+async function unsort(k){ try { await Pics.store("readwrite", s => s.delete(k)); } catch(e){ return toast(why(e)); } keep(k); sorter(); count(); }
 function repaint(x){ const el = document.getElementById(x.k); if (el) el.outerHTML = item(x); count(); }
 function draw(){
   const opt = D.findIndex(y=>y.b==="Core 6 exercises"), groups = [...new Set(D.map(x=>x.b))]; document.getElementById("need").textContent = `Only the first ${opt} really matter: your character, the logo, the day covers and your big goals.`;
@@ -217,6 +229,7 @@ function copy(t, btn){ const ok = () => { btn.textContent = "Copied"; setTimeout
   navigator.clipboard && isSecureContext ? navigator.clipboard.writeText(t).then(ok, old) : old(); }
 document.addEventListener("click", e => { const c = e.target.closest(".cp[data-k]"); if (c) return copy(prompt(D.find(x=>x.k===c.dataset.k)), c); const s = e.target.closest("[data-st]"); if (s){ S.st = s.dataset.st; save(); draw(); return; }
   const b = e.target.closest("button"); if (!b) return; const x = D.find(y=>y.k===(b.dataset.ref||b.dataset.mine||b.dataset.del));
+  if (b.dataset.unsort){ unsort(b.dataset.unsort); return; }
   if (b.dataset.ref) fetch(x.ref).then(r=>{ if (!r.ok) throw 0; return r.blob(); }).then(f=>give(f, x.f+".png")).catch(()=>toast("The drawing couldn't be loaded. Check your connection."));
   else if (b.dataset.mine) give(new Blob([MINE[x.k].buf],{type:MINE[x.k].type}), x.f+".jpg");
   else if (b.dataset.del) drop(x);
@@ -226,7 +239,7 @@ if (WEB){
   document.addEventListener("dragover", e => { if (![...e.dataTransfer.types].includes("Files")) return; e.preventDefault(); document.querySelectorAll(".it.drop").forEach(x=>x.classList.remove("drop")); const it = over(e); if (it) it.classList.add("drop"); });
   document.addEventListener("drop", e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); document.querySelectorAll(".it.drop").forEach(x=>x.classList.remove("drop")); const it = over(e), fs = [...e.dataTransfer.files]; if (it && fs.length===1 && !/\.zip$/i.test(fs[0].name)) addOne(D.find(x=>x.k===it.id), fs[0]); else bulk(fs); });
 }
-document.addEventListener("change", e => { const t = e.target; if (t.dataset.add){ if (t.files[0]) addOne(D.find(x=>x.k===t.dataset.add), t.files[0]); return; } if (t.id==="bulk"){ const fs = [...t.files]; t.value = ""; if (fs.length) bulk(fs); return; }
+document.addEventListener("change", e => { const t = e.target; if (t.dataset.sort){ if (t.value) place(t.dataset.sort, t.value); return; } if (t.dataset.add){ if (t.files[0]) addOne(D.find(x=>x.k===t.dataset.add), t.files[0]); return; } if (t.id==="bulk"){ const fs = [...t.files]; t.value = ""; if (fs.length) bulk(fs); return; }
   const k = t.dataset.k; if (!k) return; S.done[k] = e.target.checked; save(); e.target.closest(".it").classList.toggle("done", e.target.checked); count(); });
 const w = document.getElementById("who"); w.value = S.who; w.addEventListener("input", () => { S.who = w.value; save(); }); w.addEventListener("change", draw);
 const start = () => { draw(); const el = document.getElementById(decodeURIComponent(location.hash.slice(1)) || "-"); if (el) el.scrollIntoView(); };
