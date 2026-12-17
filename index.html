@@ -596,11 +596,11 @@ const MOVES = [
   K("hs_wallhspu","Wall Handstand Push-up","reps",5,["hs_c2w","s:pike:2"],2,["Hands a little wider than shoulders","Head and hands form a tripod at the bottom","Press to full lockout"],{note:"Needs Elevated Pike Push-ups from the strength ladder first."}),
   K("hs_freehspu","Freestanding Handstand Push-up","reps",1,["hs_wallhspu","hs_free30"],3,["Balance first, then lower slowly","Keep the stack as you descend","Press straight up through the floor"]),
   K("hs_wallscorp","Wall Scorpion","hold",15,["hs_c2w","br_bridge"],2,["Back-to-wall handstand, hands a little farther from the wall","Bend your knees and let your toes slide down the wall","Lift your gaze and open your chest"],{note:"Needs a full bridge from the Bridge tree. Scorpion is a backbend done upside down."}),
-  K("hs_scorpion","Scorpion Handstand","hold",5,["hs_wallscorp","hs_free30"],3,["Enter from a stable straight handstand","Lower your feet toward your head slowly","Shoulders lean forward as your legs go back to counterbalance"]),
+  K("hs_scorpion","Scorpion Handstand","hold",5,["hs_fscorp","hs_wallscorp","hs_free30"],3,["Enter from a stable straight handstand","Lower your feet toward your head slowly","Shoulders lean forward as your legs go back to counterbalance"]),
   K("hs_press","Straddle Press to Handstand","reps",1,["hs_free30","co_pike"],3,["Start seated or standing in a wide straddle","Lean shoulders forward over your hands","Lift your hips over your shoulders, then bring the legs up"]),
   K("hs_head","Headstand","hold",30,[],0,["Interlace your fingers, crown of the head on the floor","Press your forearms down so your neck carries very little","Walk in, tuck up, then extend your legs"],{note:"Skip this one if you have any neck problem. Forearm Stand can be learned straight from the wall instead."}),
   K("hs_kick","Handstand Kick-Up","reps",5,[],0,["Hands down first, shoulders over your wrists","Swing one straight leg, the other follows","Kick toward a wall and let your heels land on it softly"],{note:"A controlled entry is what turns wall time into freestanding time."}),
-  K("hs_forearm","Forearm Stand","hold",20,["hs_head"],1,["Elbows shoulder width, forearms parallel","Push the floor away so your head lifts","Start at a wall, then take one foot off at a time"]),
+  K("hs_forearm","Forearm Stand","hold",20,[],1,["Elbows shoulder width, forearms parallel","Push the floor away so your head lifts","Start at a wall, then take one foot off at a time"]),
   K("hs_fscorp","Forearm Scorpion","hold",10,["hs_forearm","br_bridge"],2,["Start from a steady forearm stand","Lift your chest and gaze forward","Bend your knees and let your feet drop toward your head"],{note:"Guides agree on two things first: a solid forearm stand and an open upper back from bridge work."}),
   K("hs_stag","Stag Handstand","hold",5,["hs_free10"],2,["Find your straight handstand first","Send one leg long and bend the other","Hips stay over your hands"]),
   K("hs_split","Split Handstand","hold",5,["hs_free10","br_split"],3,["Open both legs at the same speed","Hips stay square over your hands","Reach through both sets of toes"],{note:"Opening both legs evenly keeps your weight centred. The flatter your front split, the cleaner the line."}),
@@ -670,7 +670,7 @@ const PRACTICE_MAX = 2;
 
 /* A goal is a skill, or a strength move written s:ladder:level */
 const GOAL_GROUPS = [
-  ["Upside down",["hs_split","hs_stag","hs_fscorp","hs_scorpion","hs_mex","hs_free30","hs_press","hs_freehspu"]],
+  ["Upside down",["hs_split","hs_scorpion","hs_mex","hs_freehspu"]],
   ["Core 6 showpieces",["s:pull:7","s:push:7","s:squat:6","co_df","s:hollow:6","s:dip:6"]],
   ["Levers, floats and flags",["lv_fl","pl_strad","fl_full","co_lift","pl_crow"]]
 ];
@@ -769,7 +769,7 @@ const EVIDENCE = [
    src:[["StrongFirst, journey to the handstand push-up","https://www.strongfirst.com/journey-handstand-push-part-2/"],["TWL, handstand progressions","https://blog.twl.com.au/?p=28993"]]},
   {g:"coach",title:"Scorpion needs a backbend, not just a handstand",
    body:"Scorpion guides start with a stable inversion, then add a wall-supported backbend before going freestanding. They name shoulder and upper-back mobility as the prerequisite.",
-   app:"Wall Scorpion only unlocks once you have a Full Bridge from the Bridge tree.",
+   app:"The scorpion plan goes bridge, then the forearm version, then the wall, then freestanding on your hands.",
    src:[["Wall-supported scorpion guide","https://daniwinks.squarespace.com/bendy-blog/how-to-wall-supported-scorpion-pose"],["Yogapedia, achieving scorpion","https://www.yogapedia.com/achieving-scorpion-pose/2/11948"]]},
   {g:"coach",title:"Handstand shapes come after the straight line",
    body:"Guides teach the straight handstand first, then stag and straddle shapes, with splits depending on your leg flexibility. I found no source that ranks the Mexican handstand, so its place here is a judgement call based on the back and shoulder range it needs.",
@@ -861,7 +861,7 @@ function migrate(s){
     o.news = !!s.onboarded; delete o.rot;
   }
   if (o.split !== "auto" && !SPLITS[o.split]) o.split = "auto";
-  if (s && (s.v||0) < 4) for (const id of Object.keys(o.skills)) if (SK[id] && o.skills[id].done) markBelow(o, id);
+  if (s) for (const id of Object.keys(o.skills)) if (SK[id] && o.skills[id].done) markBelow(o, id);
   if (o.goal && !goalOk(o.goal)) o.goal = null;
   o.v = 4;
   return o;
@@ -1065,7 +1065,7 @@ const BACK_OPTS = [["go","I'm training regularly","Full sessions from day one."]
   ["back","I'm getting back into it","Two easier weeks of body-part days: about half the sets, then about two thirds, then back to full."],
   ["backfull","Getting back, full body","The same two easier weeks, with a short full body session each time."]];
 function renderOnboarding(){
-  if (!ob || ob.step==null) ob = {step:0, days:[1,3,5], place:Object.fromEntries(ORDER.map(k=>[k,0])), goal:null, back:"go"};
+  if (!ob || ob.step==null) ob = {step:0, days:[], place:Object.fromEntries(ORDER.map(k=>[k,0])), goal:null, back:"go"};
   const N = 5;
   const steps = `<div class="steps">${Array.from({length:N},(_,i)=>`<i class="${i<=ob.step?"on":""}"></i>`).join("")}</div>`;
   if (ob.step===0) return `<div class="stack ob">${steps}
@@ -1079,7 +1079,7 @@ function renderOnboarding(){
     <div style="margin-top:8px"><div class="eyebrow">Step 2 of ${N}</div><h1 style="margin-top:8px;font-size:26px">Which days do you train?</h1>
     <p class="lede">The app splits your body parts to fit. Three days is a strong start.</p></div>
     <div class="days">${[1,2,3,4,5,6,0].map(d=>`<button data-act="obDay" data-d="${d}" aria-pressed="${ob.days.includes(d)}">${WD[d].slice(0,2)}</button>`).join("")}</div>
-    <p class="note">${ob.days.length} day${ob.days.length===1?"":"s"} a week${ob.days.length>5?". Plenty. Keep at least one full rest day.":""}</p>
+    <p class="note">${!ob.days.length?"Tap the days you want to train.":`${ob.days.length} day${ob.days.length===1?"":"s"} a week`}${ob.days.length>5?". Plenty. Keep at least one full rest day.":""}</p>
     ${ob.days.length?`<div class="card"><div class="eyebrow">Your split</div><b style="font-size:17px;letter-spacing:-.02em">${SPLITS[recSplit(ob.days.length)].name}</b><p class="note">${SPLITS[recSplit(ob.days.length)].seq.map(x=>DAYS[x].name).join(" → ")}</p></div>`:""}
     <div class="row"><button class="btn" data-act="obBack">Back</button><button class="btn btn-primary" style="flex:1" data-act="obNext" ${ob.days.length?"":"disabled"}>Next</button></div></div>`;
   if (ob.step===2) return `<div class="stack ob">${steps}
@@ -1177,7 +1177,7 @@ function nowRows(g){
 }
 function goalCard(){
   if (!state.goal) return `<section class="card"><div class="card-head" style="margin-bottom:6px"><h2>What move do you want?</h2></div><p class="note" style="margin-top:0">Say yes to one. You get the plan, and the next step goes into your workouts.</p>
-    <div class="gpick">${["hs_split","s:pull:7","hs_fscorp","s:squat:6"].map(id=>{ const st = skillStep(id); return `<button class="cv-${st.cv}" ${st.act}>${pic(st.pic)}<b>${st.n}</b></button>`; }).join("")}</div><button class="btn btn-sm btn-block" style="margin-top:12px" data-act="goGoals">See all ${GOALS.length} goals</button></section>`;
+    <div class="gpick">${["hs_split","s:pull:7","hs_scorpion","s:squat:6"].map(id=>{ const st = skillStep(id); return `<button class="cv-${st.cv}" ${st.act}>${pic(st.pic)}<b>${st.n}</b></button>`; }).join("")}</div><button class="btn btn-sm btn-block" style="margin-top:12px" data-act="goGoals">See all ${GOALS.length} goals</button></section>`;
   const id = state.goal, st = skillStep(id), all = routeTo(id).length, left = goalLeft(id).length;
   return `<section class="card cv-${st.cv}"><button class="goal" ${st.act}>${pic(st.pic)}<div><span class="eyebrow">Your goal</span><b>${st.n}</b><div class="gbar"><i style="width:${(all-left)/all*100}%"></i></div><small>${left?`${all-left} of ${all} steps done`:"You've got it"}</small></div></button>
     ${left ? `<div class="sub-h" style="margin:16px 0 4px">Working on now</div>${nowRows(id)}<button class="btn btn-sm btn-block" style="margin-top:12px" data-act="goGoals">See the whole plan</button>` : `<button class="btn btn-sm btn-block" style="margin-top:12px" data-act="goGoals">Pick your next goal</button>`}</section>`;
