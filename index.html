@@ -1835,7 +1835,10 @@ window.addEventListener("pageshow", e => { if (e.persisted){ try { sessionStorag
 try { new BroadcastChannel("coresix-pictures").onmessage = () => loadMine(); } catch(e){}
 </script>
 
+<script src="pics.js"></script>
 <script>
+/* pictures added on another device arrive through GitHub */
+Pics.pull().then(n => n && loadMine()).catch(() => {});
 /* installable-app shell: offline cache + keep data from being evicted */
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).then(async () => {

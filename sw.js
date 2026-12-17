@@ -1,11 +1,11 @@
-const CACHE = "coresix-a85708760b";
+const CACHE = "coresix-4e6da770a1";
 const PICS = "coresix-pictures";
-const CORE = ["./", "index.html", "pictures.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
+const CORE = ["./", "index.html", "pictures.html", "pics.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== PICS).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
   const req = e.request;
-  if (req.method !== "GET") return;
+  if (req.method !== "GET" || /(^|\.)(github|githubusercontent)\.com$/.test(new URL(req.url).hostname)) return;   // pictures on GitHub must always be fresh
   const path = new URL(req.url).pathname;
   if (/\/(img|poses)\//.test(path)) {
     // pictures live in their own cache, so an app update doesn't download them again; an older version of the same picture is dropped
