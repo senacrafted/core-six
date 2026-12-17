@@ -20,6 +20,7 @@ button{touch-action:manipulation}
 img{max-width:100%}
 [hidden]{display:none!important}
 </style>
+<script>window.PICS_PAGE="pictures.html"</script>
 <title>Core Six</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -796,12 +797,25 @@ const cvs = c => { c = c.replace("c-",""); return `--cv:var(--c-${c});--cd:var(-
 const poseKey = k => ALIAS[k] || k;
 const figSVG = (k,cls="") => { const f = FIG[k]; if (!f) return ""; const p = h => h ? `<g fill="none" stroke-linecap="round" stroke-linejoin="round">${h}</g>` : "";
   return `<svg class="ph fig ${cls}" viewBox="${f[0]}" aria-hidden="true">${p(f[1])}<g transform="scale(.1)" fill="currentColor" fill-rule="evenodd">${f[3]?`<path class="far" d="${f[3]}"/>`:""}<path d="${f[2]}"/></g>${p(f[4])}</svg>`; };
+/* pictures added on this device (pictures.html writes them, the app only reads): key -> object URL */
+const MINE = {};
+const photo = k => MINE[k] || (PHOTOS[k] ? `img/${k}.jpg?${PHOTOS[k]}` : "");
+let booted = false;
+function loadMine(){
+  if (!window.PICS_PAGE || !window.indexedDB) return Promise.resolve();
+  return new Promise(res => { const q = indexedDB.open("coresix-pictures",1); q.onupgradeneeded = () => q.result.createObjectStore("pics"); q.onerror = q.onblocked = () => res();
+    q.onsuccess = () => { const db = q.result, got = {}, t = db.transaction("pics"), c = t.objectStore("pics").openCursor(); c.onsuccess = () => { const r = c.result; if (r){ got[r.key] = r.value; r.continue(); } };
+      t.onabort = t.onerror = () => { db.close(); res(); };
+      t.oncomplete = () => { db.close(); for (const k in MINE){ URL.revokeObjectURL(MINE[k]); delete MINE[k]; } for (const k in got) if (k!=="character") MINE[k] = URL.createObjectURL(new Blob([got[k].buf],{type:got[k].type})); if (booted){ paintLogo(); render(); if (sheet) renderSheet(); } res(); }; };
+  }).catch(()=>{});
+}
+const picLink = k => window.PICS_PAGE && FIG[poseKey(k)] ? `<button class="btn btn-ghost btn-sm" data-act="pictures" data-k="${poseKey(k)}">${MINE[poseKey(k)]?"Change this picture":"Add your own picture"}</button>` : "";
 /* finished picture if there is one, otherwise the drawn figure */
 function pic(k,cls="",alt=""){
-  k = poseKey(k); const h = PHOTOS[k];
-  return h ? `<img class="ph ${cls}" data-k="${k}" data-c="${cls}" src="img/${k}.jpg?${h}" alt="${esc(alt)}" decoding="async">` : figSVG(k,cls);
+  k = poseKey(k); const h = photo(k);
+  return h ? `<img class="ph ${cls}" data-k="${k}" data-c="${cls}" src="${h}" alt="${esc(alt)}" decoding="async">` : figSVG(k,cls);
 }
-const hasPic = k => !!(PHOTOS[poseKey(k)] || FIG[poseKey(k)]);
+const hasPic = k => !!(photo(poseKey(k)) || FIG[poseKey(k)]);
 /* a picture that can't load (offline, first run) falls back to the figure */
 document.addEventListener("error", e => { const t = e.target; if (t && t.classList && t.classList.contains("ph") && t.dataset.k) { const f = figSVG(t.dataset.k, t.dataset.c); if (f) t.outerHTML = f; else t.remove(); } }, true);
 const sym = (n,px=24) => `<svg class="sym" viewBox="-2 -2 44 44" width="${px}" height="${px}" aria-hidden="true"><path transform="scale(.05)" fill-rule="evenodd" d="${SYM[n]}"/></svg>`;
@@ -837,7 +851,7 @@ function land(c){
 }
 /* a landscape with the figure (or the finished photo) in it, small print in the corners and an optional title */
 function stage(k, c, o={}){
-  k = poseKey(k); const h = PHOTOS[k];
+  k = poseKey(k); const h = photo(k);
   return `<div class="stage ${o.title?"titled":""} ${o.cls||""}" style="${cvs(c)}">${land(c)}${h?pic(k,"on",o.alt||""):o.sym?`<svg class="ph fig" viewBox="-2 -2 44 44" aria-hidden="true"><path transform="scale(.05)" fill="currentColor" fill-rule="evenodd" d="${SYM[o.sym]}"/></svg>`:figSVG(k,"on")}
     ${o.tl||o.tr?`<div class="caps"><span>${o.tl||""}</span><span>${o.tr||""}</span></div>`:""}${o.title?`<div class="tt"><${o.h||"h1"}>${o.title}</${o.h||"h1"}>${o.sub?`<p>${o.sub}</p>`:""}</div>`:""}${o.more||""}</div>`;
 }
@@ -1159,7 +1173,7 @@ function renderOnboarding(){
   if (!ob || ob.step==null) ob = {step:0, days:[], place:Object.fromEntries(ORDER.map(k=>[k,0])), goal:null, back:"go"};
   const N = 5;
   const steps = `<div class="steps">${Array.from({length:N},(_,i)=>`<i class="${i<=ob.step?"on":""}"></i>`).join("")}</div>`;
-  if (ob.step===0) return `<div class="stack ob">${stage(PHOTOS.welcome?"welcome":"hs_split","orange",{cls:"poster",tl:"Calisthenics",tr:"Slow and steady",more:word("word")})}
+  if (ob.step===0) return `<div class="stack ob">${stage(photo("welcome")?"welcome":"hs_split","orange",{cls:"poster",tl:"Calisthenics",tr:"Slow and steady",more:word("word")})}
     <div><h1>Strength first.<br>Then the cool stuff.</h1>
     <p class="lede">Every workout is a <b>body-part day</b>: upper body, legs, or arms, shoulders and back. Each one opens with a few minutes on <b>one move you really want</b>, like a split handstand, a scorpion or a muscle-up.</p></div>
     <div class="card"><h2>How you level up</h2><p class="note">Say yes to one cool move. The app turns it into a plan, puts the next step in your workouts, and moves you on when you pass it in two separate sessions.</p></div>
@@ -1203,7 +1217,7 @@ function renderWeek(){
 }
 function tickBack(){ if (state.back && !backWeek()){ state.back = null; save(); toast("Easing-in weeks done. Full sessions are back."); } }
 const modeLabel = m => m==="full" ? "" : backWeek() ? `Easing back in · week ${backWeek()} of 2` : "Light session";
-const dayPic = id => PHOTOS["day_"+id] ? "day_"+id : DAYS[id].lead;
+const dayPic = id => photo("day_"+id) ? "day_"+id : DAYS[id].lead;
 const day3 = d => `${WD[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`;
 function renderToday(){
   tickBack();
@@ -1481,7 +1495,7 @@ function skillSheet(id){
     <div class="card"><div class="target" style="margin-top:0">Test: ${testText(s)}</div><div class="tempo">Practice: ${practiceText(s)}</div>
       <ul style="margin:10px 0 0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:4px">${s.cues.map(c=>`<li>${c}</li>`).join("")}</ul>${s.note?`<p class="note">${s.note}</p>`:""}
       ${st==="focus"&&rec.passes?`<p class="note">Passed ${rec.passes}/${QUAL_NEEDED}${rec.best?` · best ${rec.best}${s.t==="hold"?"s":""}`:""}</p>`:""}</div>
-    ${goalBtn}${route||reqs}${leads}${actions}<button class="btn" data-act="closeSheet">Close</button></div>`;
+    ${goalBtn}${route||reqs}${leads}${actions}${picLink(id)}<button class="btn" data-act="closeSheet">Close</button></div>`;
 }
 function nodeSheet(k,i){
   const l = lv(k,i), t = tierOf(i), top = state.top[k], got = i<=top, mystery = false, gid = `s:${k}:${i}`;
@@ -1494,7 +1508,7 @@ function nodeSheet(k,i){
       : i===top+1 ? `<p class="note" style="margin:0">Unlock: hit ${lv(k,top).hi}${lv(k,top).t==="hold"?"s":" reps"} on all ${lv(k,top).sets} sets of ${lv(k,top).n} in ${QUAL_NEEDED} sessions. Progress: ${state.qual[k]}/${QUAL_NEEDED}.</p>` : ""}
     ${got ? "" : `${state.goal===gid?`<button class="btn btn-ghost btn-sm" data-act="goalClear">This is your goal. Remove it</button>`:`<button class="btn btn-primary btn-block" data-act="goalSet" data-id="${gid}">Yes, I want to do this</button>`}
     <div><div class="eyebrow" style="margin-bottom:6px">The plan · ${goalLeft(gid).length} step${goalLeft(gid).length===1?"":"s"} to go</div>${routeList(gid)}</div><button class="btn btn-ghost btn-sm" data-act="ladderHave" data-ex="${k}" data-l="${i}">I can already do this</button>`}
-    <button class="btn" data-act="closeSheet">Close</button></div>`;
+    ${picLink(k+"_"+i)}<button class="btn" data-act="closeSheet">Close</button></div>`;
 }
 
 /* progress */
@@ -1621,6 +1635,7 @@ function renderPlan(){
     <section class="card"><div class="card-head"><h2>Getting back into it?</h2>${backWeek()?`<span class="eyebrow">Week ${backWeek()} of 2</span>`:""}</div>
       ${backPicker(backWeek()?(state.back.full?"backfull":"back"):"go","backMode")}
       <p class="note">Just need one easy session? Switch Today to Light day instead.</p></section>
+    ${window.PICS_PAGE?`<section class="card"><div class="card-head"><h2>Pictures</h2><span class="eyebrow">${Object.keys(MINE).length||"None"} added</span></div><p class="muted" style="margin:0 0 12px;font-size:14px">Swap the drawn figures for your own ChatGPT pictures. Every prompt is there, with a button to add the result.</p><button class="btn btn-block" data-act="pictures">Open pictures</button></section>`:""}
     <section class="card"><div class="card-head"><h2>Rest timer</h2><span class="eyebrow num">${mmss(state.rest)}</span></div>
       <div class="seg">${[60,90,120,150,180].map(s=>`<button data-act="rest" data-s="${s}" aria-pressed="${state.rest===s}">${mmss(s)}</button>`).join("")}</div>
       <p class="note">Research supports at least 60 to 90 seconds. Take longer before hard skill attempts.</p></section>
@@ -1628,7 +1643,7 @@ function renderPlan(){
       ${placeDraft ? `${placementFields(placeDraft,"pp")}<p class="note warn">Saving sets each move's highest unlocked level to your pick and resets its unlock progress.</p><div class="row" style="margin-top:12px"><button class="btn" data-act="placeCancel">Cancel</button><button class="btn btn-primary" data-act="placeSave">Save levels</button></div>`
         : `<p class="note" style="margin-top:0">${ORDER.map(k=>`${EX[k].name}: L${state.top[k]+1}`).join(" · ")}</p><p class="note">Use this if a level was set too high or low. Normal progress unlocks levels for you.</p>`}</section>
     <section class="card"><div class="card-head"><h2>Backup</h2></div>
-      <p class="note" style="margin-top:0">Your log saves to your account automatically. You can also copy a backup to keep somewhere else, or paste one to restore.</p>
+      <p class="note" style="margin-top:0">${window.PICS_PAGE?"Your log is saved on this device only. Copy a backup now and then to keep somewhere else, or paste one to restore. Pictures are not part of it.":"Your log saves to your account automatically. You can also copy a backup to keep somewhere else, or paste one to restore."}</p>
       <div class="row" style="margin-top:10px"><button class="btn btn-sm" data-act="exportCopy">Copy backup</button><button class="btn btn-sm" data-act="importRun">Restore from pasted backup</button></div>
       <div class="field"><label for="backupBox">Backup text</label><textarea id="backupBox" placeholder="Paste a backup here, then press Restore"></textarea></div></section>
     <section class="card"><div class="card-head"><h2>Start over</h2></div>
@@ -1783,6 +1798,7 @@ const ACT = {
   skillEx: b => { skillEx = b.dataset.ex; render(); },
   node: b => { sheet = {kind:"node", ex:b.dataset.ex, l:+b.dataset.l}; renderSheet(); },
   setWork: b => { const k = b.dataset.ex, l = +b.dataset.l; state.work[k] = l; if (state.active && state.active.data[k]){ const L = lv(k,l); state.active.data[k] = Object.assign({l}, newEntry(L.sets, lastSetsFor(k,l), L.lo)); } save(); closeSheetNow(); render(); toast(`Now training ${lv(k,l).n}.`); },
+  pictures: b => { try { sessionStorage.setItem("coresix.back", JSON.stringify({tab, sheet, y:window.scrollY})); } catch(e){} location.href = window.PICS_PAGE + (b.dataset.k ? "#"+b.dataset.k : ""); },
   closeSheet: () => closeSheetNow(),
   scrim: (b,e) => { if (e.target===b) closeSheetNow(); },
   chartEx: b => { chartEx = b.dataset.ex; render(); },
@@ -1804,12 +1820,19 @@ document.addEventListener("input", e => { const t = e.target.closest("[data-inpu
 document.addEventListener("change", e => { const s = e.target.closest("[data-change='place']"); if (!s) return;
   const target = s.dataset.prefix==="ob" ? ob.place : ob.planPlace; target[s.dataset.ex] = +s.value; });
 
-document.getElementById("logo").innerHTML = PHOTOS.logo ? `<img src="img/logo.jpg?${PHOTOS.logo}" alt="">` : `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#FF5A26"/><g transform="translate(5.6 5.2) scale(.036)" fill-rule="evenodd"><path fill="#1F1108" d="${SYM.logo}"/><path fill="#F3E2C8" d="${SYM.logosun}"/></g></svg>`;
+const paintLogo = () => document.getElementById("logo").innerHTML = photo("logo") ? `<img src="${photo("logo")}" alt="">` : `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#FF5A26"/><g transform="translate(5.6 5.2) scale(.036)" fill-rule="evenodd"><path fill="#1F1108" d="${SYM.logo}"/><path fill="#F3E2C8" d="${SYM.logosun}"/></g></svg>`;
+paintLogo();
 document.getElementById("word").innerHTML = word("word");
 { const ic = {today:"sun",skills:"person",progress:"mountain",learn:"eye",plan:"river"}; document.querySelectorAll("#nav button").forEach(b=>{ b.innerHTML = sym(ic[b.dataset.tab]) + b.textContent; }); }
 { let d = ""; for (let a=0;a<360;a+=4){ const r = 43.5+3.6*Math.cos(a*9*Math.PI/180), t = (a-90)*Math.PI/180; d += `${d?"L":"M"}${(52+r*Math.cos(t)).toFixed(1)} ${(52+r*Math.sin(t)).toFixed(1)}`; } for (const id of ["ringA","restFill"]) document.getElementById(id).setAttribute("d", d+"z"); }
-render();
-connect();
+/* wait a moment for your own pictures, so the drawings don't flash first */
+Promise.race([loadMine(), new Promise(r=>setTimeout(r,500))]).then(() => {
+  let y = 0; try { const b = JSON.parse(sessionStorage.getItem("coresix.back")); sessionStorage.removeItem("coresix.back"); if (b && state.onboarded){ tab = b.tab; sheet = b.sheet; y = b.y; } } catch(e){}
+  booted = true; paintLogo(); render(); if (sheet) renderSheet(); if (y) window.scrollTo(0,y);
+  connect();
+});
+window.addEventListener("pageshow", e => { if (e.persisted){ try { sessionStorage.removeItem("coresix.back"); } catch(x){} loadMine(); } });
+try { new BroadcastChannel("coresix-pictures").onmessage = () => loadMine(); } catch(e){}
 </script>
 
 <script>
