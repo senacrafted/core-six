@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1A0F08">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -69,7 +69,7 @@ img{max-width:100%}
 .cv-warm{--cv:var(--c-sage);--cd:var(--d-sage)}
 
 *{box-sizing:border-box}
-body{background:var(--grain) var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45;-webkit-tap-highlight-color:transparent;min-height:100vh}
+body{background:var(--grain) var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45;-webkit-tap-highlight-color:transparent;min-height:100vh;min-height:100dvh}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
 button:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -103,11 +103,25 @@ h1,h2,h3{margin:0;text-wrap:balance;font-family:var(--f-display);font-weight:400
 .rv .a{stroke:#49331F} .rv .b{stroke:var(--cv,var(--accent));transition:stroke-dasharray .6s}
 .xpbar .rv .b{stroke:var(--accent)}
 
-main{padding-block:8px 176px}
+main{padding-block:8px calc(96px + var(--navb))}
+body:has(.nav[hidden]) main{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+body:has(.restbar:not([hidden])) main{padding-bottom:calc(240px + var(--navb))}
+/* the tab bar sits down in the home-bar area instead of above it */
+:root{--navb:max(10px,calc(env(safe-area-inset-bottom,0px) - 14px))}
+/* a steady app: no zooming, no rubber-band bounce, no page scroll behind an open sheet */
+html{overscroll-behavior:none;touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.scrim,.sheet{overscroll-behavior:contain}
+body:has(#sheetRoot .scrim){overflow:hidden}
+/* close button on every sheet */
+.sheetx-row{position:sticky;top:0;height:0;z-index:3;display:flex;justify-content:flex-end}
+.sheetx{width:40px;height:40px;margin:-4px -4px 0 0;border-radius:50%;display:grid;place-items:center;background:rgba(20,12,6,.78);color:var(--ink);box-shadow:0 0 0 1.5px rgba(243,226,200,.18)}
+.sheetx svg{width:16px;height:16px;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;fill:none}
+.sheet .stack>h2:first-child{padding-right:44px}
+.sheet .stack>.stage:first-child .caps{padding-right:44px}
 .stack{display:flex;flex-direction:column;gap:14px}
 
 /* tab bar */
-.nav{position:fixed;left:0;right:0;bottom:0;z-index:25;padding:0 max(12px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));pointer-events:none}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:25;padding:0 max(12px,env(safe-area-inset-right,0px)) var(--navb) max(12px,env(safe-area-inset-left,0px));pointer-events:none}
 .nav .wrap{pointer-events:auto;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;max-width:440px;padding:6px;background:var(--grain) #332114;border-radius:var(--pebble);box-shadow:var(--shadow)}
 .nav button{min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:24px 19px 26px 20px/20px 26px 19px 24px;color:var(--muted);font-size:11px;font-weight:700;transition:background .2s,color .2s}
 .nav button svg{width:24px;height:24px;fill:currentColor}
@@ -257,7 +271,7 @@ details.cues ul{margin:4px 0 0;padding-left:18px;font-size:13.5px;color:var(--mu
 .notes-in{min-height:70px;font-family:var(--f-body);font-size:14px}
 
 /* rest: a sun that shrinks round its rim */
-.restbar{position:fixed;left:0;right:0;bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:24}
+.restbar{position:fixed;left:0;right:0;bottom:calc(70px + var(--navb));z-index:24}
 .restbar .wrap{padding-block:6px}
 .rest-in{display:grid;grid-template-columns:104px 1fr;gap:14px;align-items:center;background:var(--grain) var(--c-sky);color:var(--on);border-radius:var(--cut);padding:12px 14px 12px 12px;box-shadow:0 0 0 4px var(--bg),var(--shadow)}
 .ring{position:relative;width:104px;height:104px;display:grid;place-items:center}
@@ -445,7 +459,7 @@ textarea{font-size:13px;min-height:90px;resize:vertical}
 .unlocked .stage{border-radius:0}
 .unlocked p{margin:0;padding:14px 18px 17px;font-size:14px;color:var(--on)}
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:60}
-.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--on);padding:12px 18px;border-radius:var(--pebble);font-size:13.5px;font-weight:700;box-shadow:var(--shadow);width:max-content;max-width:calc(100% - 32px)}
+.toast{position:fixed;left:50%;bottom:calc(82px + var(--navb));transform:translateX(-50%);z-index:50;background:var(--ink);color:var(--on);padding:12px 18px;border-radius:var(--pebble);font-size:13.5px;font-weight:700;box-shadow:var(--shadow);width:max-content;max-width:calc(100% - 32px)}
 @media (max-width:380px){.set{grid-template-columns:34px 1fr auto auto;padding-left:11px;gap:6px}.stepper button{width:34px;height:34px}.stepper output{min-width:36px;font-size:20px}.stepper .u{width:27px}.stage h1{font-size:32px}.page-title{font-size:30px}.picbtn{width:100px}.timer-btn{padding:0 10px}}
 @media (max-width:400px){.set.timed{grid-template-columns:34px 1fr auto auto;gap:6px}.set.timed .u{display:none}.set.timed .timer-btn{padding:0 10px}}
 @media (max-width:345px){.ex{padding:14px 12px}.set.timed .stepper{gap:1px}.set.timed .stepper button{width:32px;height:32px}.set.timed .stepper output{min-width:32px}.set.timed .timer-btn svg{display:none}.nav button{font-size:10.5px}}
@@ -1679,7 +1693,7 @@ function renderSheet(){
       ${!state.goal||s.goalHit?`<button class="btn btn-block" data-act="goGoals">Pick ${s.goalHit?"your next":"a"} goal</button>`:nx.length?`<p class="note" style="margin:0">Next time, on the way to ${gs.n}: <b>${nx.join(" and ")}</b>.</p>`:""}
       <button class="btn btn-primary btn-block" data-act="closeSheet">Done</button></div>`;
   }
-  root.innerHTML = `<div class="scrim" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true">${inner}</div></div>`;
+  root.innerHTML = `<div class="scrim" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="sheetx-row"><button class="sheetx" data-act="closeSheet" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button></div>${inner}</div></div>`;
 }
 
 /* rest timer & holds */
@@ -1745,6 +1759,8 @@ function syncActive(){
   for (const id of want) if (!a.skill[id] && Object.keys(a.skill).length < want.length) a.skill[id] = skillEntry(id, light);
 }
 function closeSheetNow(){ sheet = null; renderSheet(); }
+document.addEventListener("keydown", e => { if (e.key === "Escape" && sheet) closeSheetNow(); });
+document.addEventListener("gesturestart", e => e.preventDefault(), {passive:false});   // no pinch zoom (iPhone ignores the viewport setting)
 const ACT = {
   tab: b => { if (b.dataset.tab!=="today" || tab==="today") pick = {day:null, light:false, why:""}; tab = b.dataset.tab; confirmKey = null; render(); window.scrollTo({top:0}); },
   goTrees: () => { closeSheetNow(); tab = "skills"; skillMode = "trees"; render(); window.scrollTo({top:0}); },
