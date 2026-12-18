@@ -337,6 +337,36 @@ ul.mlist.card{padding:4px 14px}
 .mode button{padding:12px 4px;border-radius:24px 19px 26px 20px/20px 26px 19px 24px;font-weight:700;font-size:14px;color:var(--muted)}
 .mode button[aria-pressed="true"]{background:var(--ink);color:var(--on)}
 .ladder-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+/* strength: one swipeable row of ladders, and the whole chain on one screen */
+.lchips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*var(--pad,16px));padding:0 var(--pad,16px);scroll-padding-inline:var(--pad,16px)}
+.lchips::-webkit-scrollbar{display:none}
+.lchips button{flex:none;padding:8px 12px;border-radius:var(--cut-s);background:var(--surface);font-weight:700;font-size:13.5px;display:flex;flex-direction:column;align-items:center;line-height:1.15}
+.lchips button small{font-weight:600;font-size:11px;color:var(--muted)}
+.lchips button[aria-pressed="true"]{background:var(--cv,var(--accent));color:var(--on)}
+.lchips button[aria-pressed="true"] small{color:var(--on-muted)}
+.lsep{flex:none;width:2px;margin:6px 4px;border-radius:2px;background:var(--surface-2)}
+.lcard{padding:14px 14px 16px}
+.lcard .card-head{margin-bottom:2px}
+.lrule{margin:0 0 8px;font-size:12px;color:var(--muted)}
+.chain{list-style:none;margin:0 0 12px;padding:0;position:relative}
+.chain::before{content:"";position:absolute;left:14px;top:22px;bottom:22px;width:4px;border-radius:2px;background:#49331F}
+.chain li button{display:grid;grid-template-columns:32px 1fr auto;gap:10px;align-items:center;width:100%;text-align:left;padding:1px 0;position:relative}
+.chain .ph,.chain svg.fig{width:32px;height:32px;border-radius:12px 9px 13px 8px/9px 13px 8px 12px}
+.chain b{display:flex;gap:6px;align-items:baseline;font-size:14.5px;line-height:1.2}
+.chain b i{font-style:normal;font-size:11.5px;color:var(--muted);min-width:12px}
+.chain small{display:block;font-size:12px;color:var(--muted);line-height:1.3}
+.chain .ok{color:var(--good);display:inline-flex}
+.chain li.got b{color:var(--muted)}
+.chain li.lock .ph,.chain li.lock svg.fig{filter:brightness(.55)}
+.chain li.lock b,.chain li.nx b{color:var(--muted)}
+.chain li.here button{background:rgba(243,226,200,.07);border-radius:14px;padding:4px 10px 4px 0;margin:1px 0}
+.chain li.here .ph,.chain li.here svg.fig{outline:3px solid var(--accent);outline-offset:2px}
+.chain li.here b{color:var(--ink)}
+.chain li .yah,.mrow .yah{color:var(--c-orange);font-size:12px;font-weight:700;white-space:nowrap}
+.chain{margin-bottom:10px}
+.lgo{flex-direction:column;gap:0;padding-block:9px;line-height:1.2}
+.lgo span{display:inline-flex;align-items:center;gap:8px}
+.lgo small{font-size:11.5px;font-weight:600;opacity:.8}
 .ladder-tabs button{padding:11px 6px;border-radius:var(--cut-s);background:var(--surface);font-weight:700;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:1px}
 .ladder-tabs button small{font-weight:600;font-size:11.5px;color:var(--muted)}
 .ladder-tabs button[aria-pressed="true"]{background:var(--cv,var(--accent));color:var(--on)}
@@ -1495,9 +1525,9 @@ function finishWorkout(){
 function renderSkills(){
   const M = {goals:["Goals",state.goal?"Your plan":"What move do you want?",state.goal?"Your workouts cover the next step. Already got a step? Tap it and tick it off.":"Say yes to one. The app works out every step between you and it."],
     trees:["Skill trees","Unlock the cool stuff",`Pass a skill's test in ${QUAL_NEEDED} separate sessions to master it and open what comes next. Tap any move to make it your goal.`],
-    ladders:["Strength","Climb every ladder",`Hit the top of the range on every set, in ${QUAL_NEEDED} separate full sessions, to unlock the next rung. Tap any unlocked level to train it.`],
+    ladders:["Strength","Level up",`Max out every set in ${QUAL_NEEDED} workouts to unlock the next level.`],
     muscles:["Muscles","Train one muscle","Pick a muscle to see every move that works it, easiest first. Tap a move for form tips, or start a short workout just for that muscle."]};
-  return `<div class="stack"><div><div class="eyebrow">Skills</div><h1 class="page-title">${M[skillMode][1]}</h1><p class="note">${M[skillMode][2]}</p></div>
+  return `<div class="stack"><div><div class="eyebrow">Skills</div><h1 class="page-title">${M[skillMode][1]}</h1>${skillMode==="ladders"?"":`<p class="note">${M[skillMode][2]}</p>`}</div>
     <div class="mode four">${Object.keys(M).map(m=>`<button data-act="skillMode" data-m="${m}" aria-pressed="${skillMode===m}">${M[m][0]}</button>`).join("")}</div>${skillMode==="goals" ? renderGoals() : skillMode==="trees" ? renderTrees() : skillMode==="muscles" ? renderMuscles() : renderLadders()}</div>`;
 }
 const skillStep = r => { if (r.startsWith("s:")){ const [,k,i] = r.split(":"); return {n:lv(k,+i).n, sub:`${EX[k].name} ladder, level ${+i+1}`, pic:`${k}_${i}`, cv:k, act:`data-act="node" data-ex="${k}" data-l="${i}"`}; } const s = SK[r]; return {n:s.n, sub:testText(s), pic:r, cv:s.tree, act:`data-act="skill" data-id="${r}"`}; };
@@ -1532,17 +1562,22 @@ function skillCard(s){
   return `<button class="sk tc${s.tier} cv-${s.tree} ${st}" data-act="skill" data-id="${s.id}">${pic(s.id)}<span class="st">${label}</span><b>${s.n}</b><small>${sub}</small></button>`;
 }
 function renderLadders(){
-  const tabs = ks => ks.map(k=>`<button class="cv-${k}" data-act="skillEx" data-ex="${k}" aria-pressed="${skillEx===k}">${EX[k].mv}<small>Level ${state.top[k]+1} of ${EX[k].levels.length}</small></button>`).join("");
-  const k = skillEx, top = state.top[k], work = state.work[k], n = EX[k].levels.length, last = lastSetsFor(k,work);
-  const nodes = EX[k].levels.map((l,i)=>{
-    const got = i<=top, here = i===work, best = state.best[k+":"+i], u = l.t==="hold"?"s":"";
-    const right = i===top+1 ? pips(state.qual[k],"sessions") : `<span class="tier tc${tierOf(i)}">${TIERS[tierOf(i)]}</span>`;
-    const sub = here ? `${last?`Last time ${last.map(v=>v+u).join(", ")}. `:""}${i>=top&&i<n-1?`Get ${l.hi}${u} on every set to move up.`:targetText(l)}` : got ? `${targetText(l)}${best?` · best ${best}${u}`:""}` : `${i===top+1?"Next unlock":"Locked"} · ${targetText(l)}`;
-    return `<button class="bend ${here?"here":got?"":"lock"} cv-${k}" data-act="node" data-ex="${k}" data-l="${i}">${bend(i,n,true,got,i+1<=top)}${spot(i,k+"_"+i)}<div>${here?`<span class="yah">You are here</span>`:""}<b>${i+1}. ${l.n}</b><small>${sub}</small></div>${right}</button>`;
+  const chip = k => `<button class="cv-${k}" data-act="skillEx" data-ex="${k}" aria-pressed="${skillEx===k}">${EX[k].mv}<small>${state.top[k]+1}/${EX[k].levels.length}</small></button>`;
+  const k = skillEx, top = state.top[k], work = state.work[k], n = EX[k].levels.length, last = lastSetsFor(k,work), pl = planFor("x_"+k, "full");
+  const rows = EX[k].levels.map((l,i)=>{
+    const got = i<=top, here = i===work, nx = i===top+1, u = l.t==="hold"?"s":"", best = state.best[k+":"+i];
+    const goal = i>=top&&i<n-1 ? `get ${l.hi}${u} every set to move up` : targetText(l);
+    const sub = here ? (last ? `Last time ${last.map(v=>v+u).join(", ")} · ${goal}` : goal[0].toUpperCase()+goal.slice(1)) : `${targetText(l)}${got&&best?` · best ${best}${u}`:""}`;
+    const end = here ? `<span class="yah">You're here</span>` : got ? `<span class="ok">${sm(I.check,15)}</span>` : nx ? pips(state.qual[k],"sessions") : "";
+    return `<li class="${here?"here":got?"got":nx?"nx":"lock"}"><button data-act="node" data-ex="${k}" data-l="${i}">${pic(k+"_"+i,"",l.n)}<div><b><i>${i+1}</i>${l.n}</b><small>${sub}</small></div>${end}</button></li>`;
   }).join("");
-  return `<div class="sub-h">Core 6</div><div class="ladder-tabs">${tabs(ORDER)}</div><div class="sub-h">Body-part builders</div><div class="ladder-tabs">${tabs(BUILD)}</div>
-    <section class="card cv-${k}"><div class="card-head"><h2>${EX[k].name}</h2><span class="eyebrow">${top+1} of ${n} unlocked</span></div><div class="ladder">${nodes}</div></section>`;
+  return `<div class="lchips">${ORDER.map(chip).join("")}<span class="lsep"></span>${BUILD.map(chip).join("")}</div>
+    <section class="card lcard cv-${k}"><div class="card-head"><h2>${EX[k].name}</h2><span class="eyebrow">${top+1} of ${n} unlocked</span></div>
+    <p class="lrule">Max out every set in ${QUAL_NEEDED} workouts to unlock the next level.</p>
+    <ol class="chain">${rows}</ol>
+    <button class="btn btn-primary btn-block lgo" data-act="pickDay" data-id="x_${k}"><span>${sm(I.play)} Start a ${EX[k].name.toLowerCase()} workout</span><small>${pl.ex.length} moves · about ${pl.min} min</small></button></section>`;
 }
+
 function skillSheet(id){
   const s = SK[id], st = skillStatus(id), rec = state.skills[id]||{};
   const reqs = s.req.length ? `<div><div class="eyebrow" style="margin-bottom:8px">Requires</div><ul class="req-list">${s.req.map(r=>{ const ok = reqMet(r); return `<li class="${ok?"ok":"no"}">${ok?I.check:I.lock}<span>${reqLabel(r)}</span></li>`; }).join("")}</ul></div>` : "";
@@ -1626,6 +1661,9 @@ const FOCUS = {
 };
 for (const id in FOCUS){ const f = FOCUS[id], ex = [...f.main, ...f.also].slice(0,4);
   DAYS["m_"+id] = {name:`${f.n} focus`, mus:`Just your ${f.n.toLowerCase()} · ${ex.length} moves at your level`, ex, lite:ex.slice(0,2), lead:f.lead, cv:f.cv, focus:1}; }
+const LADDER_DAY = {push:["push","load","ext","hollow"], pull:["pull","row","chin","rear"], dip:["dip","ext","load","hollow"], pike:["pike","rear","ext","hollow"], squat:["squat","lunge","hinge","calf"], hollow:["hollow","legr","hinge"]};
+for (const k of ALL){ const f = Object.values(FOCUS).find(x=>x.main.includes(k)), ex = LADDER_DAY[k] || [k, ...[...f.main, ...f.also].filter(x=>x!==k)].slice(0,4);
+  DAYS["x_"+k] = {name:`${EX[k].name} workout`, mus:`Your ${EX[k].name.toLowerCase()} level plus ${ex.length-1} move${ex.length===2?"":"s"} that build it`, ex, lite:ex.slice(0,2), lead:`${k}_${Math.min(3,EX[k].levels.length-1)}`, cv:"c-"+(COL[k]||"orange"), focus:1}; }
 const focusSkills = id => FOCUS[id].sk.filter(x=>SK[x]).sort((a,b)=>depthOf(a)-depthOf(b));
 const focusCount = id => [...FOCUS[id].main, ...FOCUS[id].also].reduce((n,k)=>n+EX[k].levels.length,0) + focusSkills(id).length;
 function lastTrained(id){
@@ -1884,7 +1922,7 @@ const ACT = {
   goalClear: () => { state.goal = null; syncActive(); save(); closeSheetNow(); render(); },
   light: b => { pick.light = b.dataset.v==="1"; render(); },
   smart: () => { const s = smartPick(); pick = {day:s.day, light:s.light, why:s.why}; render(); window.scrollTo({top:0}); },
-  pickDay: b => { pick = {day:b.dataset.id, light:pick.why ? false : pick.light, why:""}; closeSheetNow(); tab = "today"; render(); window.scrollTo({top:0}); },
+  pickDay: b => { pick = {day:b.dataset.id, light:pick.why ? false : pick.light, why:""}; closeSheetNow(); tab = "today"; render(); const h = document.querySelector("section.hero"); window.scrollTo({top: h ? Math.max(0, h.getBoundingClientRect().top + scrollY - 96) : 0}); },
   newsOk: () => { state.news = false; save(); render(); },
   split: b => { const id = b.dataset.id; state.split = recSplit(state.days.length)===id ? "auto" : id; state.queue = null; queue(); pick.day = null; save(); render(); toast(`${DAYS[nextDay()].name} is next.`); },
   backMode: b => { const v = b.dataset.v; const was = backWeek(); state.back = v==="go" ? null : {start:was?state.back.start:todayKey(), full:v==="backfull"}; save(); render(); toast(v==="go" ? "Full sessions." : was ? (v==="backfull" ? "Whole body each time." : "Different body parts each time.") : "Two easier weeks, starting today."); },
@@ -1925,7 +1963,7 @@ const ACT = {
   skillHave: b => { const id = b.dataset.id; state.skills[id] = Object.assign({passes:QUAL_NEEDED,best:0}, state.skills[id]||{}, {done:true, placed:true, date:todayKey()}); markBelow(state, id); syncActive(); save(); closeSheetNow(); render(); const nx = openGoal() ? practice().filter(x=>routeTo(state.goal).includes(x)).map(x=>SK[x].n) : []; toast(nx.length?`Nice. Now working on: ${nx.join(", ")}`:"Nice. Ticked off."); },
   skillUndo: b => { const r = state.skills[b.dataset.id]; r.done = r.placed = false; r.passes = 0; delete r.date; syncActive(); save(); closeSheetNow(); render(); toast("Put back in the plan."); },
   ladderHave: b => { const k = b.dataset.ex, l = +b.dataset.l; state.top[k] = state.work[k] = l; state.qual[k] = 0; syncActive(); save(); closeSheetNow(); render(); toast(`Nice. Now training ${lv(k,l).n}.`); },
-  skillEx: b => { skillEx = b.dataset.ex; render(); },
+  skillEx: b => { const y = scrollY, x = document.querySelector(".lchips")?.scrollLeft||0; skillEx = b.dataset.ex; render(); scrollTo(0,y); const c = document.querySelector(".lchips"); if (c) c.scrollLeft = x; },
   node: b => openSheet({kind:"node", ex:b.dataset.ex, l:+b.dataset.l}),
   muscle: b => openSheet({kind:"muscle", id:b.dataset.id}),
   goMuscles: () => { tab = "skills"; skillMode = "muscles"; render(); window.scrollTo({top:0}); },
