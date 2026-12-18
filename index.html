@@ -324,6 +324,18 @@ ul.mlist.card{padding:4px 14px}
 .ph.gym{aspect-ratio:1;height:auto;display:block}
 .ph.gym.gbig{width:72px;flex:none;border-radius:22px 16px 24px 15px/16px 24px 15px 22px}
 .gymg .btn{width:100%}
+.wtrow{background:rgba(31,17,8,.16)}
+.wtrow .sn small{display:block;font-size:10px;font-weight:600;opacity:.85}
+.wt-in{width:64px;height:38px;border:0;border-radius:12px;background:rgba(255,248,236,.55);text-align:center;font-size:23px;font-weight:800;letter-spacing:-.02em;color:inherit;font-family:inherit;padding:0}
+.wt-in::placeholder{color:var(--muted)}
+.unitb{height:38px;min-width:44px;padding:0 10px;border-radius:19px;border:2px solid var(--on);background:transparent;color:var(--on);font-weight:800;font-size:13px}
+.lastt.goup{line-height:1.45}
+.linkb{background:var(--on);color:var(--paper);border-radius:14px;padding:4px 10px;font-weight:800;font-size:12.5px;margin-left:4px}
+.wnext{margin:8px 0 4px;font-size:14px}
+.wlog{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column}
+.wlog li{display:grid;grid-template-columns:86px 72px 1fr;white-space:nowrap;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
+.wlog li:first-child{border-top:0}
+.wlog li span:first-child{color:var(--muted)}
 /* form tips */
 .form h4{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 4px;font-family:var(--f-body)}
 .form h4:first-child{margin-top:0}
@@ -679,6 +691,19 @@ const GYMEX = {};
 for (const g of GYMDATA) GYMEX[g.k] = {name:g.n, mv:"Gym", eq:g.eq, gym:g.m, levels:[L(g.n, g.t, g.lo, g.hi, g.cues, {side:g.side, tempo: g.t==="hold" ? "Stand tall. Stop when your grip or posture slips." : "2s down · 1s up · control the weight"})]};
 Object.assign(EX, GYMEX);
 const GYMK = Object.keys(GYMEX);
+/* weights: each record keeps the unit it was lifted in; shown in the unit you use now */
+const KG_LB = 2.20462;
+const wStep = () => state.unit==="kg" ? 2.5 : 5;
+const conv = (w,u) => u===state.unit ? w : Math.round((u==="kg" ? w*KG_LB : w/KG_LB)*2)/2;
+const fmtW = (w,u) => `${+conv(w,u||state.unit).toFixed(1)} ${state.unit}`;
+const toKg = (w,u) => u==="lb" ? w/KG_LB : w;
+function gymLog(k, n=99){ const out = [];
+  for (let i=state.sessions.length-1;i>=0 && out.length<n;i--){ const e = state.sessions[i].ex[k]; if (e) out.push(Object.assign({d:state.sessions[i].d}, e)); }
+  return out; }
+function gymNext(k){ const l = lv(k,0), last = gymLog(k,1)[0];
+  if (!last || !last.wt) return null;
+  const w = conv(last.wt, last.u), up = last.s.length>=l.sets && last.s.every(v=>v>=l.hi);
+  return {w, up, to: up ? w + wStep() : w, last}; }
 const AREAS = {Chest:["push","load","dip"],Back:["pull","row"],Shoulders:["pike","rear"],Arms:["chin","ext"],Legs:["squat","lunge","hinge","ham","calf"],Core:["hollow","legr"]};
 /* sensible builder start levels, read off the Core 6 level */
 const SEED = {load:["push",4],row:["pull",2],chin:["pull",3],ext:["push",3],rear:["pull",3],legr:["hollow",3],lunge:["squat",2],hinge:["squat",3],ham:["squat",3],calf:["squat",2]};
@@ -1019,7 +1044,7 @@ const treeName = id => TREES.find(t=>t.id===id).name;
 const LS_KEY = "coresix.v1";
 function fresh(){
   const z = () => Object.fromEntries([...ALL, ...GYMK].map(k=>[k,0]));
-  return {v:4,onboarded:false,days:[1,3,5],split:"auto",queue:null,back:null,goal:null,news:false,rest:90,top:z(),work:z(),qual:z(),qualDay:{},best:{},sessions:[],xp:0,badges:{},chDone:{},skills:{},arch:{n:0,reps:0,hold:0},active:null,updatedAt:0};
+  return {v:4,unit:"lb",bestW:{},onboarded:false,days:[1,3,5],split:"auto",queue:null,back:null,goal:null,news:false,rest:90,top:z(),work:z(),qual:z(),qualDay:{},best:{},sessions:[],xp:0,badges:{},chDone:{},skills:{},arch:{n:0,reps:0,hold:0},active:null,updatedAt:0};
 }
 const isS = r => r.startsWith("s:");
 const goalOk = id => isS(id) ? (([,k,i]) => !!(EX[k] && EX[k].levels[+i]))(id.split(":")) : SKILLS.some(x=>x.id===id);
@@ -1405,6 +1430,7 @@ function skillEntry(id, light){ const s = SK[id], n = light ? 3 : s.t==="hold"?5
 function startWorkout(id){
   const pl = planFor(id, modeNow(pick.light)), data = {}, skill = {};
   for (const k of pl.ex){ const l = state.work[k], L = lv(k,l); data[k] = Object.assign({l}, newEntry(pl.sets(k), pl.mode==="full" ? lastSetsFor(k,l) : null, L.lo)); }
+  for (const k of pl.ex) if (EX[k].gym){ const n = gymNext(k); data[k].wt = n ? n.w : null; }
   for (const f of pl.skills) skill[f] = skillEntry(f, pl.mode!=="full");
   state.active = {w:id, d:todayKey(), started:Date.now(), mode:pl.mode, ex:pl.ex.slice(), data, skill, warm:false, fin:null};
   pick = {day:null, light:false, why:""};
@@ -1415,6 +1441,19 @@ function specOf(kind,id){
   const l = lv(id, state.active.data[id].l); return {t:l.t, hi:l.hi};
 }
 function entryOf(kind,id){ return kind==="sk" ? state.active.skill[id] : state.active.data[id]; }
+function wtRow(k, e){
+  const v = e.wt==null ? "" : +(+e.wt).toFixed(1), per = /dumbbells|kettlebell or dumbbell|one heavy/i.test(EX[k].eq) && !/plate/i.test(EX[k].eq) ? "each hand" : "";
+  return `<div class="set wtrow"><span class="sn">Weight${per?`<small>${per}</small>`:""}</span>
+    <div class="stepper"><button data-act="wt" data-id="${k}" data-d="-1" aria-label="Lighter">−</button><input class="wt-in num" data-wt="${k}" inputmode="decimal" enterkeyhint="done" placeholder="–" value="${v}" aria-label="Weight in ${state.unit}"><button data-act="wt" data-id="${k}" data-d="1" aria-label="Heavier">+</button></div>
+    <button class="unitb" data-act="unit" aria-label="Switch to ${state.unit==="kg"?"pounds":"kilograms"}">${state.unit}</button><span></span></div>`;
+}
+function gymLastLine(k, l, e){
+  const n = gymNext(k), u = l.t==="hold"?"s":"";
+  if (!n){ const last = gymLog(k,1)[0]; return last ? `<p class="lastt">Last time <b>${last.s.map(v=>v+u).join(", ")}</b></p>` : `<p class="lastt">First time? Start light and log the weight you use.</p>`; }
+  const sets = `<b>${n.last.s.map(v=>v+u).join(", ")}</b> at <b>${fmtW(n.last.wt,n.last.u)}</b>`;
+  return n.up ? `<p class="lastt goup">Last time ${sets}. Every set hit ${l.hi}${u}, so go up to <b>${fmtW(n.to)}</b> today.${e.wt!==n.to?` <button class="linkb" data-act="wtSet" data-id="${k}" data-w="${n.to}">Use ${fmtW(n.to)}</button>`:""}</p>`
+    : `<p class="lastt">Last time ${sets}. Stay here until every set hits ${l.hi}${u}.</p>`;
+}
 function setRows(kind, id){
   const e = entryOf(kind,id), sp = specOf(kind,id);
   return e.sets.map((v,i)=>{
@@ -1448,13 +1487,13 @@ function renderWorkout(){
   const cards = a.ex.map(k=>{
     const e = a.data[k], l = lv(k,e.l), t = tierOf(e.l), max = EX[k].levels.length-1, g = EX[k].gym;
     const atTop = e.l===state.top[k];
-    const unlock = g ? `<div class="unlock-line">Hit ${l.hi}${l.t==="hold"?"s":""} on every set? Go a little heavier next time.</div>` : a.mode && a.mode!=="full" ? `<div class="unlock-line">Light session. Keep 3 or more reps in the tank. Unlocks count on full sessions.</div>` : !atTop ? `<div class="unlock-line">Practising a lower level. Unlock progress counts on <b>${lv(k,state.top[k]).n}</b>.</div>`
+    const unlock = g ? ((gymNext(k)||{}).up ? "" : `<div class="unlock-line">Hit ${l.hi}${l.t==="hold"?"s":""} on every set and the app will tell you to go heavier next time.</div>`) : a.mode && a.mode!=="full" ? `<div class="unlock-line">Light session. Keep 3 or more reps in the tank. Unlocks count on full sessions.</div>` : !atTop ? `<div class="unlock-line">Practising a lower level. Unlock progress counts on <b>${lv(k,state.top[k]).n}</b>.</div>`
       : e.l>=max ? `<div class="unlock-line">Top of the ladder. Chase more reps and cleaner form.</div>`
       : `<div class="unlock-line"><span>Next: <b>${lv(k,e.l+1).n}</b> · all sets at ${l.hi}${l.t==="hold"?"s":""}+</span><div class="pips">${Array.from({length:QUAL_NEEDED},(_,i)=>`<i class="${i<state.qual[k]?"on":""}"></i>`).join("")}</div></div>`;
     return `<article class="ex tc${t} cv-${k}"><div class="ex-top"><div><div class="eyebrow">${g ? `Gym · ${EX[k].eq}` : `${EX[k].name} · Level ${e.l+1}/${max+1}`}</div><h2>${l.n}</h2>
-      <div class="target">${targetText(Object.assign({},l,{sets:e.sets.length}))}</div>${g?"":`<span class="tier tc${t}">${TIERS[t]}</span>`}</div><button class="picbtn" data-act="node" data-ex="${k}" data-l="${e.l}" aria-label="See ${l.n} bigger">${pic(k+"_"+e.l)}</button></div><div class="tempo" style="margin-top:10px">${l.tempo}</div>${(x=>x?`<p class="lastt">Last time <b>${x.map(v=>v+(l.t==="hold"?"s":"")).join(", ")}</b></p>`:"")(lastSetsFor(k,e.l))}
+      <div class="target">${targetText(Object.assign({},l,{sets:e.sets.length}))}</div>${g?"":`<span class="tier tc${t}">${TIERS[t]}</span>`}</div><button class="picbtn" data-act="node" data-ex="${k}" data-l="${e.l}" aria-label="See ${l.n} bigger">${pic(k+"_"+e.l)}</button></div><div class="tempo" style="margin-top:10px">${l.tempo}</div>${g ? gymLastLine(k,l,e) : (x=>x?`<p class="lastt">Last time <b>${x.map(v=>v+(l.t==="hold"?"s":"")).join(", ")}</b></p>`:"")(lastSetsFor(k,e.l))}
       <details class="cues"><summary>Form cues</summary><ul>${l.cues.map(c=>`<li>${c}</li>`).join("")}</ul></details>
-      <div class="sets">${setRows("ex",k)}</div>${unlock}</article>`;
+      <div class="sets">${g ? wtRow(k,e) : ""}${setRows("ex",k)}</div>${unlock}</article>`;
   }).join("");
   const r = rankOf(state.xp), open = CHALLENGES.filter(c=>r>=c.rank);
   const fin = open.length ? `<section class="card"><div class="card-head"><h2>Add a finisher</h2><span class="eyebrow">+75 XP</span></div>
@@ -1504,10 +1543,14 @@ function finishWorkout(){
     const logged = e.sets.filter((v,i)=>e.done[i]);
     if (!logged.length) continue;
     rec.ex[k] = {l:e.l, s:logged};
+    if (EX[k].gym && e.wt>0){ rec.ex[k].wt = e.wt; rec.ex[k].u = state.unit; }
     xp += logged.length*10;
     const hits = logged.filter(v=>v>=l.hi).length; xp += hits*5;
     const key = k+":"+e.l, mx = Math.max(...logged);
-    if (state.best[key] && mx > state.best[key]){ xp += 25; events.push({type:"pr",text:`New best on ${l.n}: ${mx}${l.t==="hold"?"s":" reps"}`,t:tierOf(e.l)}); }
+    if (EX[k].gym && e.wt>0){ const bw = state.bestW[k];
+      if (!bw || toKg(e.wt,state.unit) > toKg(bw.w,bw.u) + 0.01){ if (bw){ xp += 25; events.push({type:"pr",text:`Heaviest yet on ${l.n}: ${fmtW(e.wt)}`,t:1}); } state.bestW[k] = {w:e.wt, u:state.unit, d:a.d}; }
+      if (!state.best[key] || mx > state.best[key]) state.best[key] = mx;
+    } else if (state.best[key] && mx > state.best[key]){ xp += 25; events.push({type:"pr",text:`New best on ${l.n}: ${mx}${l.t==="hold"?"s":" reps"}`,t:tierOf(e.l)}); }
     if (!state.best[key] || mx > state.best[key]) state.best[key] = mx;
     if (e.l===state.top[k] && logged.length>=l.sets && hits>=l.sets && e.l < EX[k].levels.length-1){
       if (state.qualDay[k] === a.d){ events.push({type:"qual",text:`${l.n}: top of the range again. Unlock progress counts once per day.`,t:tierOf(e.l)}); continue; }
@@ -1643,9 +1686,10 @@ function renderProgress(){
   const tbars = TREES.map(t=>{ const c = treeCount(t.id); return `<div class="tbar cv-${t.id}"><span>${t.name}</span>${rv(c.done/c.total*100,170)}<span class="num">${c.done}/${c.total}</span></div>`; }).join("");
   const seg = ALL.map(k=>`<button data-act="chartEx" data-ex="${k}" aria-pressed="${chartEx===k}">${EX[k].mv}</button>`).join("");
   const hist = state.sessions.slice(-15).reverse().map(s=>`<div class="hrow"><b>${DAYS[s.w].name}${s.m?" · light":""}</b><span class="x">+${s.xp} XP</span><span class="dt">${fmtDate(s.d)}${s.fin?` · ${CHALLENGES.find(c=>c.id===s.fin)?.name||"Finisher"}`:""}</span><span></span>
-    <span class="sm">${[...Object.keys(s.sk||{}).filter(id=>SK[id]).map(id=>`${SK[id].n} ${s.sk[id].s.join("·")}`), ...Object.keys(s.ex).map(k=>`${lv(k,s.ex[k].l).n} ${s.ex[k].s.join("·")}`)].join("  /  ")}</span>${s.note?`<span class="nt">“${esc(s.note)}”</span>`:""}</div>`).join("");
+    <span class="sm">${[...Object.keys(s.sk||{}).filter(id=>SK[id]).map(id=>`${SK[id].n} ${s.sk[id].s.join("·")}`), ...Object.keys(s.ex).filter(k=>EX[k]).map(k=>`${lv(k,s.ex[k].l).n} ${s.ex[k].s.join("·")}${s.ex[k].wt?` @ ${fmtW(s.ex[k].wt,s.ex[k].u)}`:""}`)].join("  /  ")}</span>${s.note?`<span class="nt">“${esc(s.note)}”</span>`:""}</div>`).join("");
   const prs = [];
   for (const k of ALL){ for (let i=EX[k].levels.length-1;i>=0;i--){ const b = state.best[k+":"+i]; if (b){ const l = lv(k,i); prs.push({cv:k, pic:k+"_"+i, name:l.n, sub:`${EX[k].name} · level ${i+1}`, v:`${b}${l.t==="hold"?"s":""}`, rank:i}); break; } } }
+  GYMK.filter(k=>state.bestW[k]).sort((a,b)=>(state.bestW[b].d||"").localeCompare(state.bestW[a].d||"")).slice(0,6).forEach(k=>prs.push({cv:FOCUS[EX[k].gym].main[0], pic:k, name:lv(k,0).n, sub:`Gym · heaviest`, v:fmtW(state.bestW[k].w,state.bestW[k].u)}));
   SKILLS.filter(s=>(state.skills[s.id]||{}).best).sort((a,b)=>b.tier-a.tier).slice(0,6).forEach(s=>prs.push({cv:s.tree, pic:s.id, name:s.n, sub:`${treeName(s.tree)} skill${skDone(state,s.id)?" · mastered":""}`, v:`${state.skills[s.id].best}${s.t==="hold"?"s":""}`}));
   const prHtml = prs.length ? `<div class="prs">${prs.map(p=>`<div class="pr cv-${p.cv}">${pic(p.pic,"th")}<div><b>${p.name}</b><small>${p.sub}</small></div><span class="v">${p.v}</span></div>`).join("")}</div>` : `<p class="muted" style="margin:0">Your best sets show up here after your first workout.</p>`;
   const badges = BADGES.map(b=>{ const on = !!state.badges[b.id]; return `<div class="bdg tc${b.t} ${on?"":"off"}">${sym(["sun6","burst","sun","eyesun"][b.t],56)}${b.n}<small>${b.d}</small></div>`; }).join("");
@@ -1713,16 +1757,24 @@ function muscleSheet(id){
     <div class="sub-h">Best for your ${f.n.toLowerCase()}</div>${f.main.map((k,i)=>ladder(k,i===0)).join("")}
     ${f.also.length?`<div class="sub-h">Also works them</div>${f.also.map(k=>ladder(k,false)).join("")}`:""}
     ${gymFor(id).length?`<div class="sub-h">At your gym</div><div class="mgroup gymg"><ul class="mlist">${gymFor(id).map(k=>{ const l = lv(k,0), b = state.best[k+":0"];
-      return `<li><button class="mrow" data-act="node" data-ex="${k}" data-l="0">${pic(k,"th",l.n)}<div><b>${l.n}</b><small>${EX[k].eq} · ${targetText(l)}${b?` · best ${b}${l.t==="hold"?"s":""}`:""}</small></div></button></li>`; }).join("")}</ul>
+      return `<li><button class="mrow" data-act="node" data-ex="${k}" data-l="0">${pic(k,"th",l.n)}<div><b>${l.n}</b><small>${EX[k].eq} · ${targetText(l)}${state.bestW[k]?` · heaviest ${fmtW(state.bestW[k].w,state.bestW[k].u)}`:b?` · best ${b}${l.t==="hold"?"s":""}`:""}</small></div></button></li>`; }).join("")}</ul>
       <button class="btn btn-primary btn-block" data-act="pickDay" data-id="gm_${id}" style="margin:6px 0 12px">${sm(I.play)} Start a gym ${f.n.toLowerCase()} workout</button></div>`:""}
     ${sks?`<div class="sub-h">Skills that use them</div><ul class="mlist card">${sks}</ul>`:""}
     <p class="note" style="margin:0">Tap any move for how to do it, common mistakes and where you should feel it.</p></div>`;
+}
+function gymHistory(k){
+  const l = lv(k,0), u = l.t==="hold"?"s":"", log = gymLog(k,6), bw = state.bestW[k], n = gymNext(k);
+  if (!log.length) return `<div class="card"><div class="eyebrow">Your weights</div><p class="note" style="margin:6px 0 0">Nothing logged yet. Do this move in a gym workout and the weight you use shows up here.</p></div>`;
+  return `<div class="card"><div class="card-head"><div class="eyebrow">Your weights</div>${bw?`<span class="eyebrow">Heaviest ${fmtW(bw.w,bw.u)}</span>`:""}</div>
+    ${n?`<p class="wnext">${n.up?`Next time: <b>${fmtW(n.to)}</b>. You hit ${l.hi}${u} on every set.`:`Next time: stay at <b>${fmtW(n.w)}</b> until every set hits ${l.hi}${u}.`}</p>`:""}
+    <ul class="wlog">${log.map(r=>`<li><span>${fmtDate(r.d)}</span><b>${r.wt?fmtW(r.wt,r.u):"–"}</b><span class="num">${r.s.map(v=>v+u).join(" · ")}</span></li>`).join("")}</ul></div>`;
 }
 function gymSheet(k){
   const g = EX[k], l = lv(k,0), f = FOCUS[g.gym], b = state.best[k+":0"], u = l.t==="hold"?"s":"";
   return `<div class="stack"><div class="mhead">${pic(k,"gbig",l.n)}<div><div class="eyebrow" style="text-align:left">Gym · ${f.n}</div><h2>${l.n}</h2><p class="note" style="margin:4px 0 0">${g.eq}</p></div></div>
     <div class="card"><div class="target" style="margin-top:0">${targetText(l)}</div><div class="tempo">${l.tempo}</div><ul style="margin:10px 0 0;padding-left:18px;font-size:14px;display:flex;flex-direction:column;gap:4px">${l.cues.map(c=>`<li>${c}</li>`).join("")}</ul>
-    <p class="note">${l.t==="hold" ? `Pick a weight you can hold for ${l.lo}s with good posture. Once you hold ${l.hi}s on every set, go heavier.` : `Pick a weight you can lift ${l.lo} times with 2 reps left in the tank. Once you hit ${l.hi} on every set, go up a little next time.`}${b?` Your best set: <b class="num">${b}${u}</b>.`:""}</p></div>
+    <p class="note">${l.t==="hold" ? `Pick a weight you can hold for ${l.lo}s with good posture. Once you hold ${l.hi}s on every set, go heavier.` : `Pick a weight you can lift ${l.lo} times with 2 reps left in the tank. Once you hit ${l.hi} on every set, go up a little next time.`}</p></div>
+    ${gymHistory(k)}
     ${formCard(k)}<button class="btn" data-act="closeSheet">Close</button></div>`;
 }
 /* form tips under every move: set-up, mistakes with the fix, where to feel it, and the move either side */
@@ -1971,6 +2023,12 @@ const ACT = {
   start: b => startWorkout(b.dataset.day),
   swap: () => { sheet = {kind:"swap"}; renderSheet(); },
   warm: () => { state.active.warm = !state.active.warm; save(); render(); },
+  wt: b => { const e = state.active.data[b.dataset.id], st = wStep();
+    e.wt = Math.max(0, Math.round(((e.wt||0) + (+b.dataset.d)*st)/st)*st) || null; save(); render(); },
+  wtSet: b => { state.active.data[b.dataset.id].wt = +b.dataset.w; save(); render(); },
+  unit: () => { const from = state.unit; state.unit = from==="kg" ? "lb" : "kg";
+    if (state.active) for (const k of state.active.ex){ const e = state.active.data[k]; if (e.wt!=null){ const st = wStep(); e.wt = Math.round((from==="kg" ? e.wt*KG_LB : e.wt/KG_LB)*2)/2 || null; } }
+    save(); render(); },
   step: b => { const kind = b.dataset.kind, id = b.dataset.id, i = +b.dataset.i, e = entryOf(kind,id); if (e.done[i]) return;
     const sp = specOf(kind,id), stepSize = sp.t==="hold" ? (sp.hi<=20?1:5) : 1;
     e.sets[i] = Math.max(0, Math.min(999, e.sets[i] + (+b.dataset.d)*stepSize));
@@ -2020,6 +2078,9 @@ const ACT = {
   resetYes: () => { state = fresh(); confirmKey = null; ob = null; tab = "today"; stopRest(); save(); render(); }
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b) return; const fn = ACT[b.dataset.act]; if (fn) fn(b, e); });
+document.addEventListener("input", e => { const w = e.target.closest("[data-wt]"); if (!w || !state.active) return;
+  const v = parseFloat(w.value.replace(",", ".")); state.active.data[w.dataset.wt].wt = v>0 ? Math.min(v, 999) : null; save(); });
+document.addEventListener("keydown", e => { if (e.key==="Enter" && e.target.matches("[data-wt]")) e.target.blur(); });
 document.addEventListener("input", e => { const t = e.target.closest("[data-input='note']"); if (!t || !state.active) return; state.active.note = t.value; save(); });
 document.addEventListener("change", e => { const s = e.target.closest("[data-change='place']"); if (!s) return;
   const target = s.dataset.prefix==="ob" ? ob.place : ob.planPlace; target[s.dataset.ex] = +s.value; });
