@@ -517,6 +517,10 @@ textarea{font-size:13px;min-height:90px;resize:vertical}
 .optx{padding:4px 2px 6px}
 .optx p{margin:8px 0;font-size:13.5px;font-weight:700}
 .seg2{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:24px 19px 26px 20px/20px 26px 19px 24px;background:var(--surface-2)}
+.seg2.three{grid-template-columns:repeat(3,1fr)}
+.sztip{margin:10px 2px 4px;font-size:13px;line-height:1.45}
+.pill:has(small){margin-bottom:12px}
+.pill small{display:block;font-weight:600;font-size:12.5px;color:var(--on)}
 .hero .seg2{background:rgba(31,17,8,.1)}
 .seg2 button{padding:11px 8px;border-radius:20px 16px 21px 15px/16px 21px 15px 20px;font-weight:700;font-size:13.5px}
 .seg2 button[aria-pressed="true"]{background:var(--ink);color:var(--on)} .hero .seg2 button[aria-pressed="true"]{background:var(--on);color:var(--paper)}
@@ -709,13 +713,14 @@ const canLoad = (k,l) => !isGym(k) && lv(k,l).t==="reps" && !/jump/i.test(lv(k,l
 const spec = (k,l,wt) => canLoad(k,l) && wt>0 ? Object.assign({}, lv(k,l), HEAVY) : lv(k,l);
 const wKey = (k,l) => EX[k].gym ? k : k+":"+l;
 function gymLog(k, n=99, lvl=0){ const out = [];
-  for (let i=state.sessions.length-1;i>=0 && out.length<n;i--){ const e = state.sessions[i].ex[k]; if (e && !e.n && (EX[k].gym || e.l===lvl)) out.push(Object.assign({d:state.sessions[i].d}, e)); }
+  for (let i=state.sessions.length-1;i>=0 && out.length<n;i--){ const e = state.sessions[i].ex[k]; if (e && !e.n && (EX[k].gym || e.l===lvl)) out.push(Object.assign({d:state.sessions[i].d, m:state.sessions[i].m}, e)); }
   return out; }
-function gymNext(k, lvl=0){ const last = gymLog(k,1,lvl)[0];
+function gymNext(k, lvl=0){ const log = gymLog(k,99,lvl), last = log.find(r=>!isLite(r.m) && r.wt) || log[0];
   if (!last || !last.wt) return null;
   const l = spec(k,lvl,last.wt);
   const w = conv(last.wt, last.u), up = last.s.length>=l.sets && last.s.every(v=>v>=l.hi);
   return {w, up, to: up ? w + wStep() : w, last}; }
+const liteW = n => isLite(n.last.m) ? n.w : Math.max(Math.min(n.w,wStep()), Math.floor(n.w*.8/wStep())*wStep()); // about 80%
 const AREAS = {Chest:["push","load","dip"],Back:["pull","row"],Shoulders:["pike","rear"],Arms:["chin","ext"],Legs:["squat","lunge","hinge","ham","calf"],Core:["hollow","legr"]};
 /* sensible builder start levels, read off the Core 6 level */
 const SEED = {load:["push",4],row:["pull",2],chin:["pull",3],ext:["push",3],rear:["pull",3],legr:["hollow",3],lunge:["squat",2],hinge:["squat",3],ham:["squat",3],calf:["squat",2]};
@@ -1109,12 +1114,32 @@ function upcoming(n){
   return out;
 }
 /* full: everything. light and week 1 back: 4 moves, 2 sets, 1 skill. week 2 back: all moves, 2 sets. */
-const modeNow = light => backWeek()===1 || light ? "light" : backWeek()===2 ? "easy" : "full";
+/* heavy: one more set on the first two moves, longer rests, weight boxes open on leg moves.
+   The size you pick is remembered for that day only; otherwise it follows the easing-in weeks. */
+const isLite = m => m==="light" || m==="easy";
+const sizePick = () => state.size && state.size.d===todayKey() ? state.size.v : null;
+const sizeNow = () => sizePick() || pick.size || (backWeek() ? "light" : "full");
+const modeNow = () => { const z = sizeNow(); return z==="light" && backWeek()===2 ? "easy" : z; };
+const backEnd = () => { const d = parseKey(state.back.start); d.setDate(d.getDate()+14); return d; };
+function sizeTip(id){
+  if (backWeek()) return ["light", "You're easing back in."];
+  const ses = state.sessions.map(x=>[daysAgo(x.d),x]).filter(([a])=>a>=0 && a<=13), wk = new Set(ses.filter(([a])=>a<=6).map(([a])=>a));
+  let run = 0; while (wk.has(run+1)) run++;
+  const fresh2 = new Set(ses.filter(([a])=>a<=1).flatMap(([,x])=>Object.keys(x.ex)).flatMap(k=>MUSCLES[k]||[])), ex = DAYS[id].ex;
+  if (wk.has(0)) return ["light", "You already trained today."];
+  if (run>=2) return ["light", `You've trained ${run} days in a row.`];
+  if (wk.size>=5) return ["light", "You've had a big week."];
+  if (ex.filter(k=>(MUSCLES[k]||[]).some(m=>fresh2.has(m))).length >= ex.length/2) return ["light", "These muscles worked yesterday."];
+  if (ses.filter(([,x])=>!isLite(x.m)).length>=3 && !wk.has(1) && !ses.some(([a,x])=>a<=6 && x.m==="heavy")) return ["heavy", "You're rested and haven't gone heavy this week."];
+  return ["full", "A normal session fits today."];
+}
+const SIZE = {light:["Light","2 easy sets each, lighter weights. Good for low energy, soreness or your period."], full:["Full","Your normal plan."], heavy:["Heavy","An extra set on your first 2 moves, longer rests, and weight boxes on leg moves."]};
+const restFor = m => m==="heavy" ? Math.max(state.rest,120) : state.rest;
 function planFor(id, mode){
   const d = DAYS[id], light = mode==="light";
-  const ex = light ? (d.lite || d.ex.slice(0,4)) : d.ex, sets = k => mode==="full" ? lv(k,state.work[k]).sets : 2;
+  const ex = light ? (d.lite || d.ex.slice(0,4)) : d.ex, sets = k => light || mode==="easy" ? 2 : lv(k,state.work[k]).sets + (mode==="heavy" && d.ex.indexOf(k)<2 ? 1 : 0);
   const skills = d.focus ? [] : practice(light ? 1 : PRACTICE_MAX), total = ex.reduce((a,k)=>a+sets(k),0);
-  return {id, mode, ex, sets, skills, total, min: Math.round((5 + total*(state.rest+40)/60 + skills.length*7)/5)*5};
+  return {id, mode, ex, sets, skills, total, min: Math.round((5 + total*(restFor(mode)+40)/60 + skills.length*7)/5)*5};
 }
 function weeklySets(){
   const seq = SPLITS[curSplit()].seq, out = {};
@@ -1287,7 +1312,7 @@ function lastSkillSets(id){
 }
 
 /* ---------- ui state ---------- */
-let pick = {day:null, light:false, why:""};
+let pick = {day:null, size:null, why:""};
 let tab = "today", skillMode = "goals", treeId = "hs", skillEx = "push", chartEx = "push", ob = null, sheet = null, confirmKey = null;
 let rest = null, holdRun = null, wakeLock = null;
 
@@ -1368,7 +1393,6 @@ function renderWeek(){
   return `<div class="week" aria-label="This week">${h}</div>`;
 }
 function tickBack(){ if (state.back && !backWeek()){ state.back = null; save(); toast("Easing-in weeks done. Full sessions are back."); } }
-const modeLabel = m => m==="full" ? "" : backWeek() ? `Easing back in · week ${backWeek()} of 2` : "Light session";
 const dayPic = id => photo("day_"+id) ? "day_"+id : DAYS[id].lead;
 const day3 = d => `${WD[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`;
 function renderToday(){
@@ -1376,7 +1400,7 @@ function renderToday(){
   const now = new Date(), tk = todayKey();
   const doneToday = state.sessions.filter(s=>s.d===tk);
   const nextId = nextDay(), isTrain = state.days.includes(now.getDay());
-  const id = pick.day || nextId, d = DAYS[id], pl = planFor(id, modeNow(pick.light));
+  const id = pick.day || nextId, d = DAYS[id], pl = planFor(id, modeNow()), tip = sizeTip(id);
   const up = upcoming(4), nd = up.find(u=>dkey(u.d)!==tk);
   const g = openGoal(), gi = g && skillStep(g), gk = g ? routeTo(g).filter(ladderNow).map(r=>r.split(":")[1]) : [], ga = g ? routeTo(g).length : 0;
   const list = `${g && !d.focus?`<button class="hg cv-${gi.cv}" data-act="goGoals">${pic(gi.pic)}<span><small>Working toward</small><b>${gi.n}</b><small>Step ${ga-goalLeft(g).length+1} of ${ga}</small></span></button>`:""}<ul class="hero-list">
@@ -1384,9 +1408,11 @@ function renderToday(){
     ${pl.ex.map(k=>{ const i=state.work[k], l=lv(k,i); return `<li class="cv-${k}">${pic(k+"_"+i,"th")}<b class="nm2">${l.n}${gk.includes(k)?` <span class="gtag">Goal</span>`:""}</b><span class="t">${pl.sets(k)} × ${l.lo}–${l.hi}${l.t==="hold"?"s":""}</span></li>`; }).join("")}
 </ul>`;
   const sessionCard = (tl, sub) => `<section class="hero">${stage(dayPic(id), d.cv.slice(2), {tl, tr:`About ${pl.min} min`, title:d.name, sub:sub||d.mus})}<div class="hb">${pick.day&&pick.why?`<p class="why">${pick.why}</p>`:""}
-      ${backWeek()?`<p class="pill">${modeLabel(pl.mode)}</p>`:`<div class="seg2" role="group" aria-label="Session size"><button data-act="light" data-v="0" aria-pressed="${!pick.light}">Full session</button><button data-act="light" data-v="1" aria-pressed="${pick.light}">Light day</button></div>`}
+      ${backWeek()?`<p class="pill">Easing back in · week ${backWeek()} of 2<small>Full sessions start ${day3(backEnd())}</small></p>`:""}
+      <div class="seg2 three" role="group" aria-label="Session size">${Object.keys(SIZE).map(v=>`<button data-act="size" data-v="${v}" aria-pressed="${sizeNow()===v}">${SIZE[v][0]}</button>`).join("")}</div>
+      <p class="sztip">${SIZE[sizeNow()][1]}<br><b>Suggested: ${SIZE[tip[0]][0]}.</b> ${tip[1]}</p>
       ${list}
-      <div class="hero-actions"><button class="btn btn-primary btn-block" data-act="start" data-day="${id}">${sm(I.play)} Start ${pl.mode==="full"?"":"light "}session</button><button class="btn btn-ghost btn-sm" data-act="swap">Choose a different day</button></div></div></section>`;
+      <div class="hero-actions"><button class="btn btn-primary btn-block" data-act="start" data-day="${id}">${sm(I.play)} Start ${isLite(pl.mode)?"light ":pl.mode==="heavy"?"heavy ":""}session</button><button class="btn btn-ghost btn-sm" data-act="swap">Choose a different day</button></div></div></section>`;
   const sp = smartPick(), extra = `<div class="extra"><p>${sp.rest?"Rest is the better choice today, but if you must:":"Want to train anyway?"}</p><b>${DAYS[sp.day].name}${sp.light||backWeek()?", light":""}</b><p>${sp.why}</p></div>
       <div class="hero-actions"><button class="btn btn-primary btn-block" data-act="smart">${sm(I.play)} Do ${DAYS[sp.day].name}</button><button class="btn btn-ghost btn-sm" data-act="swap">Choose something else</button></div>`;
   let hero;
@@ -1445,13 +1471,13 @@ function goalCard(){
 function newEntry(n, vals, fallback){ return {sets:Array.from({length:n},(_,i)=> vals && vals[i]!=null ? vals[i] : fallback), done:Array(n).fill(false)}; }
 function skillEntry(id, light){ const s = SK[id], n = light ? 3 : s.t==="hold"?5:4, last = lastSkillSets(id); return newEntry(n, last, s.t==="hold" ? Math.max(3, Math.round(s.v/2)) : Math.max(1, Math.ceil(s.v/2))); }
 function startWorkout(id){
-  const pl = planFor(id, modeNow(pick.light)), data = {}, skill = {};
-  for (const k of pl.ex){ const l = state.work[k], L = lv(k,l); data[k] = Object.assign({l}, newEntry(pl.sets(k), pl.mode==="full" ? lastSetsFor(k,l) : null, L.lo)); }
-  for (const k of pl.ex) if (isGym(k) || (state.wOn[k] && canLoad(k,data[k].l))){ const n = gymNext(k, data[k].l); data[k].wt = n ? n.w : null;
-    if (n && !isGym(k)) data[k].sets = data[k].sets.map((v,i)=> n.last.s[i] ?? n.last.s[n.last.s.length-1]); }
-  for (const f of pl.skills) skill[f] = skillEntry(f, pl.mode!=="full");
+  const pl = planFor(id, modeNow()), data = {}, skill = {}, lite = isLite(pl.mode), padLast = v => v && v.length ? [...v, v[v.length-1]] : v;
+  for (const k of pl.ex){ const l = state.work[k], L = lv(k,l); data[k] = Object.assign({l}, newEntry(pl.sets(k), lite ? null : padLast(lastSetsFor(k,l)), L.lo)); if (pl.mode==="heavy" && AREAS.Legs.includes(k) && canLoad(k,l)) data[k].wo = true; }
+  for (const k of pl.ex) if (isGym(k) || ((state.wOn[k] || data[k].wo) && canLoad(k,data[k].l))){ const n = gymNext(k, data[k].l); data[k].wt = n ? (lite ? liteW(n) : n.w) : null;
+    if (n && !isGym(k)) data[k].sets = data[k].sets.map((v,i)=> lite ? HEAVY.lo : n.last.s[i] ?? n.last.s[n.last.s.length-1]); }
+  for (const f of pl.skills) skill[f] = skillEntry(f, lite);
   state.active = {w:id, d:todayKey(), started:Date.now(), mode:pl.mode, ex:pl.ex.slice(), data, skill, warm:false, fin:null};
-  pick = {day:null, light:false, why:""};
+  pick = {day:null, size:null, why:""};
   sheet = null; renderSheet(); tab = "today"; save(); render(); requestWake(); window.scrollTo({top:0});
 }
 function specOf(kind,id){
@@ -1459,6 +1485,8 @@ function specOf(kind,id){
   const e = state.active.data[id], l = spec(id, e.l, e.wt); return {t:l.t, hi:l.hi};
 }
 function entryOf(kind,id){ return kind==="sk" ? state.active.skill[id] : state.active.data[id]; }
+/* first weight on a bodyweight move: start its open sets in the heavier range */
+function loadSets(k, e){ if (canLoad(k,e.l) && e.wt>0) e.sets = e.sets.map((v,i)=> !e.done[i] && v>HEAVY.hi ? HEAVY.lo : v); }
 function wtRow(k, e){
   const g = isGym(k), v = e.wt==null ? "" : +(+e.wt).toFixed(1), per = !g ? "added" : /dumbbells|kettlebell or dumbbell|one heavy/i.test(EX[k].eq) && !/plate/i.test(EX[k].eq) ? "each hand" : "";
   return `<div class="set wtrow"><span class="sn">Weight${per?`<small>${per}</small>`:""}</span>
@@ -1469,6 +1497,7 @@ function gymLastLine(k, l, e){
   const n = gymNext(k, e.l), u = l.t==="hold"?"s":"";
   if (!n){ const last = gymLog(k,1,e.l)[0]; return last && isGym(k) ? `<p class="lastt">Last time <b>${last.s.map(v=>v+u).join(", ")}</b></p>` : `<p class="lastt">Pick a weight you can ${l.t==="hold"?"hold":"lift"} ${isGym(k)?l.lo+"–"+l.hi:HEAVY.lo+"–"+HEAVY.hi} ${l.t==="hold"?"seconds":"times"} with about 2 reps to spare, and log it.</p>`; }
   const sets = `<b>${n.last.s.map(v=>v+u).join(", ")}</b> at <b>${fmtW(n.last.wt,n.last.u)}</b>`;
+  if (isLite(state.active && state.active.mode)) return `<p class="lastt">Last time ${sets}. Light day, so <b>${fmtW(liteW(n))}</b> is plenty.</p>`;
   return n.up ? `<p class="lastt goup">Last time ${sets}. Every set hit ${l.hi}${u}, so go up to <b>${fmtW(n.to)}</b> today.${e.wt!==n.to?` <button class="linkb" data-act="wtSet" data-id="${k}" data-w="${n.to}">Use ${fmtW(n.to)}</button>`:""}</p>`
     : `<p class="lastt">Last time ${sets}. Stay here until every set hits ${l.hi}${u}.</p>`;
 }
@@ -1503,9 +1532,9 @@ function renderWorkout(){
   }).join("");
   const skillBlock = skillCards || `<section class="card"><p class="muted" style="margin:0 0 10px;font-size:14px">No skill practice in this session. Go straight to your exercises.</p></section>`;
   const cards = a.ex.map(k=>{
-    const e = a.data[k], l = spec(k,e.l,e.wt), t = tierOf(e.l), max = EX[k].levels.length-1, g = isGym(k), bw = EX[k].bw, W = !g && e.wt>0, wOn = !g && state.wOn[k] && canLoad(k,e.l);
+    const e = a.data[k], l = spec(k,e.l,e.wt), t = tierOf(e.l), max = EX[k].levels.length-1, g = isGym(k), bw = EX[k].bw, W = !g && e.wt>0, wOn = !g && (state.wOn[k] || e.wo) && canLoad(k,e.l);
     const atTop = e.l===state.top[k];
-    const unlock = W ? ((gymNext(k,e.l)||{}).up ? "" : `<div class="unlock-line">With weight: hit ${l.hi} on every set, then go heavier.${bw?"":" Level unlocks count on bodyweight sessions."}</div>`) : bw ? `<div class="unlock-line">Hit ${l.hi}${l.t==="hold"?"s":""} on every set? ${l.t==="hold"?"Hold it a little longer":canLoad(k,0)?"Slow it down or add weight":"Add a few more reps"} next time.</div>` : g ? ((gymNext(k)||{}).up ? "" : `<div class="unlock-line">Hit ${l.hi}${l.t==="hold"?"s":""} on every set and the app will tell you to go heavier next time.</div>`) : a.mode && a.mode!=="full" ? `<div class="unlock-line">Light session. Keep 3 or more reps in the tank. Unlocks count on full sessions.</div>` : !atTop ? `<div class="unlock-line">Practising a lower level. Unlock progress counts on <b>${lv(k,state.top[k]).n}</b>.</div>`
+    const unlock = W ? ((gymNext(k,e.l)||{}).up ? "" : `<div class="unlock-line">With weight: hit ${l.hi} on every set, then go heavier.${bw?"":" Level unlocks count on bodyweight sessions."}</div>`) : bw ? `<div class="unlock-line">Hit ${l.hi}${l.t==="hold"?"s":""} on every set? ${l.t==="hold"?"Hold it a little longer":canLoad(k,0)?"Slow it down or add weight":"Add a few more reps"} next time.</div>` : g ? ((gymNext(k)||{}).up ? "" : `<div class="unlock-line">Hit ${l.hi}${l.t==="hold"?"s":""} on every set and the app will tell you to go heavier next time.</div>`) : isLite(a.mode) ? `<div class="unlock-line">Light session. Keep 3 or more reps in the tank. Unlocks count on full and heavy sessions.</div>` : !atTop ? `<div class="unlock-line">Practising a lower level. Unlock progress counts on <b>${lv(k,state.top[k]).n}</b>.</div>`
       : e.l>=max ? `<div class="unlock-line">Top of the ladder. Chase more reps and cleaner form.</div>`
       : `<div class="unlock-line"><span>Next: <b>${lv(k,e.l+1).n}</b> · all sets at ${l.hi}${l.t==="hold"?"s":""}+</span><div class="pips">${Array.from({length:QUAL_NEEDED},(_,i)=>`<i class="${i<state.qual[k]?"on":""}"></i>`).join("")}</div></div>`;
     return `<article class="ex tc${t} cv-${k}"><div class="ex-top"><div><div class="eyebrow">${g ? `Gym · ${EX[k].eq}` : bw ? `Bodyweight · ${EX[k].eq}` : `${EX[k].name} · Level ${e.l+1}/${max+1}`}</div><h2>${l.n}</h2>
@@ -1520,7 +1549,7 @@ function renderWorkout(){
   const disc = confirmKey==="discard"
     ? `<div class="card"><p style="margin:0 0 10px;font-weight:700">Discard this workout? Logged sets will be lost.</p><div class="row"><button class="btn" data-act="discardNo">Keep going</button><button class="btn btn-primary" data-act="discardYes">Discard</button></div></div>`
     : `<button class="btn btn-ghost" data-act="discard">Discard workout</button>`;
-  return `<div class="stack"><div class="wk-head"><div><div class="eyebrow">In progress · started ${pad(st.getHours())}:${pad(st.getMinutes())}${a.mode&&a.mode!=="full"?" · light":""}</div><h1>${day.name}</h1></div><div class="wk-count">${doneN}/${totalN} sets</div></div>
+  return `<div class="stack"><div class="wk-head"><div><div class="eyebrow">In progress · started ${pad(st.getHours())}:${pad(st.getMinutes())}${isLite(a.mode)?" · light":a.mode==="heavy"?" · heavy":""}</div><h1>${day.name}</h1></div><div class="wk-count">${doneN}/${totalN} sets</div></div>
     <div class="block-label"><span class="n">1</span><b>Warm-up</b><span class="s">5 min</span></div>${warm}
     <div class="block-label"><span class="n">2</span><b>${openGoal()?skillStep(state.goal).n:"Skill practice"}</b><span class="s">While you're fresh</span></div>${skillBlock}
     <div class="block-label"><span class="n">3</span><b>${day.name}</b><span class="s">${a.ex.length} exercises</span></div>${cards}
@@ -1531,7 +1560,7 @@ function renderWorkout(){
 function finishWorkout(){
   const a = state.active; if (!a) return;
   const beforeRank = rankOf(state.xp), events = [], aim = openGoal();
-  if (a.mode && a.mode!=="full") events.push({type:"qual",text:a.mode==="easy"||backWeek()?"Lighter session done. That's exactly how coming back should go.":"Light day done. It still counts for your streak.",t:0});
+  if (isLite(a.mode)) events.push({type:"qual",text:a.mode==="easy"||backWeek()?"Lighter session done. That's exactly how coming back should go.":"Light day done. It still counts for your streak.",t:0});
   let xp = 0; const rec = {d:a.d, w:a.w, ex:{}, sk:{}, xp:0};
   // skills
   for (const id of Object.keys(a.skill)){
@@ -1704,7 +1733,7 @@ function renderProgress(){
     <div class="tile"><div class="v">${mmss(hold)}</div><div class="l">Time under hold</div></div></div>`;
   const tbars = TREES.map(t=>{ const c = treeCount(t.id); return `<div class="tbar cv-${t.id}"><span>${t.name}</span>${rv(c.done/c.total*100,170)}<span class="num">${c.done}/${c.total}</span></div>`; }).join("");
   const seg = ALL.map(k=>`<button data-act="chartEx" data-ex="${k}" aria-pressed="${chartEx===k}">${EX[k].mv}</button>`).join("");
-  const hist = state.sessions.slice(-15).reverse().map(s=>`<div class="hrow"><b>${DAYS[s.w].name}${s.m?" · light":""}</b><span class="x">+${s.xp} XP</span><span class="dt">${fmtDate(s.d)}${s.fin?` · ${CHALLENGES.find(c=>c.id===s.fin)?.name||"Finisher"}`:""}</span><span></span>
+  const hist = state.sessions.slice(-15).reverse().map(s=>`<div class="hrow"><b>${DAYS[s.w].name}${s.m==="heavy"?" · heavy":s.m?" · light":""}</b><span class="x">+${s.xp} XP</span><span class="dt">${fmtDate(s.d)}${s.fin?` · ${CHALLENGES.find(c=>c.id===s.fin)?.name||"Finisher"}`:""}</span><span></span>
     <span class="sm">${[...Object.keys(s.sk||{}).filter(id=>SK[id]).map(id=>`${SK[id].n} ${s.sk[id].s.join("·")}`), ...Object.keys(s.ex).filter(k=>EX[k]).map(k=>`${s.ex[k].n||lv(k,s.ex[k].l).n} ${s.ex[k].s.join("·")}${s.ex[k].wt?` @ ${fmtW(s.ex[k].wt,s.ex[k].u)}`:""}`)].join("  /  ")}</span>${s.note?`<span class="nt">“${esc(s.note)}”</span>`:""}</div>`).join("");
   const prs = [];
   for (const k of ALL){ for (let i=EX[k].levels.length-1;i>=0;i--){ const b = state.best[k+":"+i]; if (b){ const l = lv(k,i); prs.push({cv:k, pic:k+"_"+i, name:l.n, sub:`${EX[k].name} · level ${i+1}`, v:`${b}${l.t==="hold"?"s":""}`, rank:i}); break; } } }
@@ -1905,7 +1934,7 @@ function renderPlan(){
       <p class="note">On full sessions. Dips, push-ups, pull-ups and rows also work your arms and shoulders, so those two get more than their own number shows.</p></section>
     <section class="card"><div class="card-head"><h2>Getting back into it?</h2>${backWeek()?`<span class="eyebrow">Week ${backWeek()} of 2</span>`:""}</div>
       ${backPicker(backWeek()?(state.back.full?"backfull":"back"):"go","backMode")}
-      <p class="note">Just need one easy session? Switch Today to Light day instead.</p></section>
+      <p class="note">${backWeek()?`Full sessions start ${day3(backEnd())}. `:""}Just need one easy session? Choose Light on Today instead.</p></section>
     ${window.PICS_PAGE?`<section class="card"><div class="card-head"><h2>Pictures</h2><span class="eyebrow">${Object.keys(MINE).length||"None"} added</span></div><p class="muted" style="margin:0 0 12px;font-size:14px">Swap the drawn figures for your own ChatGPT pictures. Every prompt is there, with a button to add the result.</p><button class="btn btn-block" data-act="pictures">Open pictures</button></section>`:""}
     <section class="card"><div class="card-head"><h2>Rest timer</h2><span class="eyebrow num">${mmss(state.rest)}</span></div>
       <div class="seg">${[60,90,120,150,180].map(s=>`<button data-act="rest" data-s="${s}" aria-pressed="${state.rest===s}">${mmss(s)}</button>`).join("")}</div>
@@ -1964,7 +1993,7 @@ function nextSet(){
   return "";
 }
 let lastLog = null;
-function startRest(){ rest = {next:nextSet(), end: Date.now()+state.rest*1000, total: state.rest*1000, over:false}; renderRest(); }
+function startRest(){ const ms = restFor(state.active && state.active.mode)*1000; rest = {next:nextSet(), end: Date.now()+ms, total: ms, over:false}; renderRest(); }
 function stopRest(){ rest = null; renderRest(); }
 function renderRest(){
   const bar = document.getElementById("restbar");
@@ -2013,7 +2042,7 @@ function confetti(){
 /* a workout in progress follows the goal: untouched practice moves swap, anything already logged stays */
 function syncActive(){
   const a = state.active; if (!a) return;
-  const light = !!a.mode && a.mode!=="full", want = practice(light ? 1 : PRACTICE_MAX);
+  const light = isLite(a.mode), want = practice(light ? 1 : PRACTICE_MAX);
   for (const id of Object.keys(a.skill)) if (!want.includes(id) && !a.skill[id].done.some(Boolean)) delete a.skill[id];
   for (const id of want) if (!a.skill[id] && Object.keys(a.skill).length < want.length) a.skill[id] = skillEntry(id, light);
 }
@@ -2027,15 +2056,15 @@ function openSheet(next){
 document.addEventListener("keydown", e => { if (e.key === "Escape" && sheet) closeSheetNow(); });
 document.addEventListener("gesturestart", e => e.preventDefault(), {passive:false});   // no pinch zoom (iPhone ignores the viewport setting)
 const ACT = {
-  tab: b => { if (b.dataset.tab!=="today" || tab==="today") pick = {day:null, light:false, why:""}; tab = b.dataset.tab; confirmKey = null; render(); window.scrollTo({top:0}); },
+  tab: b => { if (b.dataset.tab!=="today" || tab==="today") pick = {day:null, size:null, why:""}; tab = b.dataset.tab; confirmKey = null; render(); window.scrollTo({top:0}); },
   goTrees: () => { closeSheetNow(); tab = "skills"; skillMode = "trees"; render(); window.scrollTo({top:0}); },
   goGoals: () => { closeSheetNow(); tab = "skills"; skillMode = "goals"; render(); window.scrollTo({top:0}); },
   toLadder: b => { closeSheetNow(); tab = "skills"; skillMode = "ladders"; skillEx = b.dataset.ex; render(); window.scrollTo({top:0}); },
   goalSet: b => { state.goal = b.dataset.id; syncActive(); save(); closeSheetNow(); tab = state.active ? "today" : "skills"; skillMode = "goals"; render(); window.scrollTo({top:0}); toast(`Yes! ${skillStep(state.goal).n} is your goal. Here's the plan.`); },
   goalClear: () => { state.goal = null; syncActive(); save(); closeSheetNow(); render(); },
-  light: b => { pick.light = b.dataset.v==="1"; render(); },
-  smart: () => { const s = smartPick(); pick = {day:s.day, light:s.light, why:s.why}; render(); window.scrollTo({top:0}); },
-  pickDay: b => { pick = {day:b.dataset.id, light:pick.why ? false : pick.light, why:""}; closeSheetNow(); tab = "today"; render(); const h = document.querySelector("section.hero"); window.scrollTo({top: h ? Math.max(0, h.getBoundingClientRect().top + scrollY - 96) : 0}); },
+  size: b => { state.size = {d:todayKey(), v:b.dataset.v}; save(); render(); },
+  smart: () => { const s = smartPick(); if (s.light && sizePick()!=="light") state.size = null; pick = {day:s.day, size:s.light?"light":null, why:s.why}; save(); render(); window.scrollTo({top:0}); },
+  pickDay: b => { pick = {day:b.dataset.id, size:pick.why ? null : pick.size, why:""}; closeSheetNow(); tab = "today"; render(); const h = document.querySelector("section.hero"); window.scrollTo({top: h ? Math.max(0, h.getBoundingClientRect().top + scrollY - 96) : 0}); },
   newsOk: () => { state.news = false; save(); render(); },
   split: b => { const id = b.dataset.id; state.split = recSplit(state.days.length)===id ? "auto" : id; state.queue = null; queue(); pick.day = null; save(); render(); toast(`${DAYS[nextDay()].name} is next.`); },
   backMode: b => { const v = b.dataset.v; const was = backWeek(); state.back = v==="go" ? null : {start:was?state.back.start:todayKey(), full:v==="backfull"}; save(); render(); toast(v==="go" ? "Full sessions." : was ? (v==="backfull" ? "Whole body each time." : "Different body parts each time.") : "Two easier weeks, starting today."); },
@@ -2050,12 +2079,12 @@ const ACT = {
   start: b => startWorkout(b.dataset.day),
   swap: () => { sheet = {kind:"swap"}; renderSheet(); },
   warm: () => { state.active.warm = !state.active.warm; save(); render(); },
-  wt: b => { const e = state.active.data[b.dataset.id], st = wStep();
-    e.wt = Math.max(0, Math.round(((e.wt||0) + (+b.dataset.d)*st)/st)*st) || null; save(); render(); },
+  wt: b => { const e = state.active.data[b.dataset.id], st = wStep(), had = e.wt>0;
+    e.wt = Math.max(0, Math.round(((e.wt||0) + (+b.dataset.d)*st)/st)*st) || null; if (!had) loadSets(b.dataset.id, e); save(); render(); },
   wOn: b => { const k = b.dataset.id, e = state.active.data[k]; state.wOn[k] = true;
     const n = gymNext(k, e.l); if (n) e.wt = n.w;
     e.sets = e.sets.map((v,i)=> e.done[i] ? v : Math.min(v, n ? (n.last.s[i] ?? HEAVY.lo) : HEAVY.lo)); save(); render(); },
-  wOff: b => { const k = b.dataset.id, e = state.active.data[k]; state.wOn[k] = false; e.wt = null; save(); render(); },
+  wOff: b => { const k = b.dataset.id, e = state.active.data[k]; state.wOn[k] = false; e.wo = false; e.wt = null; save(); render(); },
   wToggle: b => { const k = b.dataset.ex; state.wOn[k] = !state.wOn[k]; save(); renderSheet(); },
   wtSet: b => { state.active.data[b.dataset.id].wt = +b.dataset.w; save(); render(); },
   unit: () => { const from = state.unit; state.unit = from==="kg" ? "lb" : "kg";
@@ -2113,7 +2142,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-act]
 document.addEventListener("input", e => { const w = e.target.closest("[data-wt]"); if (!w || !state.active) return;
   const v = parseFloat(w.value.replace(",", ".")); state.active.data[w.dataset.wt].wt = v>0 ? Math.min(v, 999) : null; save(); });
 document.addEventListener("keydown", e => { if (e.key==="Enter" && e.target.matches("[data-wt]")) e.target.blur(); });
-document.addEventListener("change", e => { if (e.target.matches("[data-wt]") && state.active) render(); });
+document.addEventListener("change", e => { if (e.target.matches("[data-wt]") && state.active){ const k = e.target.dataset.wt; loadSets(k, state.active.data[k]); save(); render(); } });
 document.addEventListener("input", e => { const t = e.target.closest("[data-input='note']"); if (!t || !state.active) return; state.active.note = t.value; save(); });
 document.addEventListener("change", e => { const s = e.target.closest("[data-change='place']"); if (!s) return;
   const target = s.dataset.prefix==="ob" ? ob.place : ob.planPlace; target[s.dataset.ex] = +s.value; });
