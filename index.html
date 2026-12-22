@@ -196,10 +196,14 @@ body:has(#sheetRoot .scrim){overflow:hidden}
 .wd .pip::before{content:"";width:8px;height:7px;border-radius:50% 44% 52% 46%}
 .wd.plan{background:var(--surface)}
 .wd.plan .pip::before{box-shadow:inset 0 0 0 1.5px var(--muted)}
-.wd.done .pip::before{display:none} .wd .pip svg{width:20px;height:20px;color:var(--good)}
+.wd.past{background:rgba(41,26,16,.45);color:rgba(187,163,136,.72)} .wd.past .n{color:rgba(243,226,200,.55)}
+.wd.past.plan .pip::before{box-shadow:none}
+.wd.done .pip::before,.wd.past.done .pip::before{width:9px;height:9px;background:var(--accent);box-shadow:none}
+.weekhead{display:flex;align-items:center;justify-content:space-between;margin:0 2px 6px;font-size:14px}
+.weekhead button,.calbtn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 4px;font-size:13px;font-weight:700;color:var(--muted)}
 .wd.today{background:var(--accent);color:var(--on)}
 .wd.today .n{color:var(--on)}
-.wd.today.plan .pip::before{box-shadow:inset 0 0 0 1.5px var(--on)} .wd.today .pip svg{color:var(--on)}
+.wd.today.plan .pip::before{box-shadow:inset 0 0 0 1.5px var(--on)} .wd.today.done .pip::before{background:var(--on);box-shadow:none}
 
 .unlock-row{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--line);text-align:left;width:100%}
 .unlock-row:first-of-type{border-top:0;padding-top:0}
@@ -340,6 +344,26 @@ ul.mlist.card{padding:4px 14px}
 .wlog li{display:grid;grid-template-columns:86px 72px 1fr;white-space:nowrap;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
 .wlog li:first-child{border-top:0}
 .wlog li span:first-child{color:var(--muted)}
+/* calendar */
+.cals{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.cals::-webkit-scrollbar{display:none}
+.calm{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always}
+.calh{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;padding-right:46px;text-align:center;margin-bottom:12px}
+.sheet .calm .calh h2{font-size:clamp(12px,4.2vw,17px);white-space:nowrap;letter-spacing:-.01em} .calh small{font-size:12.5px;color:var(--muted)}
+.calh button{width:40px;height:40px;flex:none;display:grid;place-items:center} .calh button:disabled{opacity:.25}
+.calh svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.calw,.calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.calw{font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px}
+.calg{grid-auto-rows:44px;min-height:284px;align-content:start}
+.calg button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:14px 11px 15px 10px/11px 15px 10px 14px;font-size:14.5px;font-weight:600;color:var(--muted)}
+.calg i,.calkey i{width:7px;height:7px;border-radius:50%} .calg .done i,.calkey i{background:var(--accent)}
+.calg .done{color:var(--ink);font-weight:800} .calg .next{opacity:.5} .calg .plan i{box-shadow:inset 0 0 0 1.5px var(--muted)}
+.calg .now{box-shadow:inset 0 0 0 2px var(--accent);color:var(--ink)}
+.calg button[aria-pressed="true"]{background:var(--ink);color:var(--on)}
+.calkey{display:flex;align-items:center;gap:7px;margin:0;font-size:12.5px;color:var(--muted)}
+.cald{margin:0;font-size:16px} #calDetail .muted{margin:0}
+.calcard .card-head{margin-bottom:6px} .calcard .nt{margin:8px 0 0;font-size:13.5px;font-style:italic}
+.cset{font-size:13px;font-weight:700;white-space:nowrap}
 /* form tips */
 .form h4{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 4px;font-family:var(--f-body)}
 .form h4:first-child{margin-top:0}
@@ -1252,7 +1276,7 @@ async function flush(){
 function trimForSize(){
   let size = JSON.stringify(state).length;
   while (size > 200000 && state.sessions.length > 50){
-    const s = state.sessions.shift();
+    const s = state.sessions.shift(); (state.arch.log = state.arch.log || {})[s.d] = s.w;
     state.arch.n++; const t = sessTotals(s); state.arch.reps += t.reps; state.arch.hold += t.hold;
     size = JSON.stringify(state).length;
   }
@@ -1385,12 +1409,51 @@ function placementFields(place, prefix){
 
 /* today */
 function nextTrainDate(){ for (let k=1;k<=7;k++){ const d=new Date(); d.setDate(d.getDate()+k); if (state.days.includes(d.getDay())) return d; } return null; }
+const MONL = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const calIcon = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 4.5h11v9h-11zM2.5 7.5h11M5.5 2.5v3M10.5 2.5v3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+/* days trained, including ones whose details were trimmed to save space */
+const trainedDays = () => new Set([...state.sessions.map(s=>s.d), ...Object.keys(state.arch.log||{})]);
 function renderWeek(){
-  const mon = mondayOf(new Date()), tk = todayKey(), done = new Set(state.sessions.map(s=>s.d));
+  const now = new Date(), mon = mondayOf(now), tk = todayKey(), done = trainedDays();
   let h = "";
-  for (let i=0;i<7;i++){ const d = new Date(mon); d.setDate(mon.getDate()+i); const k = dkey(d);
-    h += `<div class="wd ${state.days.includes(d.getDay())?"plan":""} ${done.has(k)?"done":""} ${k===tk?"today":""}">${k===tk?"Today":WD[d.getDay()].slice(0,2)}<span class="n">${d.getDate()}</span><span class="pip">${done.has(k)?sym("sun10",20):""}</span></div>`; }
-  return `<div class="week" aria-label="This week">${h}</div>`;
+  for (let i=0;i<7;i++){ const d = new Date(mon); d.setDate(mon.getDate()+i); const k = dkey(d), w = done.has(k);
+    h += `<button class="wd ${state.days.includes(d.getDay())?"plan":""} ${w?"done":""} ${k===tk?"today":k<tk?"past":""}" ${k>tk?"disabled":`data-act="cal" data-d="${k}"`} aria-label="${fmtDate(k)}${w?", worked out":""}">${k===tk?"Today":WD[d.getDay()].slice(0,2)}<span class="n">${d.getDate()}</span><span class="pip"></span></button>`; }
+  return `<div class="weekbox"><div class="weekhead"><b>${MONL[now.getMonth()]}</b><button data-act="cal">${calIcon} Calendar</button></div><div class="week" role="group" aria-label="This week">${h}</div></div>`;
+}
+/* ---------- month calendar: one page per month, swipe sideways to go back ---------- */
+function calMonth(y, m, sel, done){
+  const tk = todayKey(), first = new Date(y,m,1), lead = (first.getDay()+6)%7, n = new Date(y,m+1,0).getDate();
+  let c = "", count = 0;
+  for (let i=0;i<lead;i++) c += "<span></span>";
+  for (let i=1;i<=n;i++){ const d = new Date(y,m,i), k = dkey(d), w = done.has(k); if (w) count++;
+    c += `<button data-act="calDay" data-d="${k}" class="${w?"done":""} ${k===tk?"now":""} ${k>tk?"next":""} ${k>tk&&state.days.includes(d.getDay())?"plan":""}" aria-pressed="${k===sel}" ${k>tk?"disabled":""} aria-label="${fmtDate(k)}${w?", worked out":""}">${i}<i></i></button>`; }
+  return `<section class="calm" data-m="${y}-${pad(m+1)}"><div class="calh"><button data-act="calGo" data-d="-1" aria-label="Previous month"><svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg></button><div><h2>${MONL[m]} ${y}</h2><small>${count ? `${count} day${count===1?"":"s"} trained` : "No workouts"}</small></div><button data-act="calGo" data-d="1" aria-label="Next month"><svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5"/></svg></button></div>
+    <div class="calw">${["Mo","Tu","We","Th","Fr","Sa","Su"].map(x=>`<span>${x}</span>`).join("")}</div><div class="calg">${c}</div></section>`;
+}
+function calDetail(k){
+  const ss = state.sessions.filter(s=>s.d===k), old = (state.arch.log||{})[k];
+  const row = (act, img, name, sub, sets) => `<li><${act?`button class="mrow" ${act}`:`div class="mrow"`}>${img}<div><b>${name}</b><small>${sub}</small></div><span class="cset num">${sets}</span></${act?"button":"div"}></li>`;
+  const body = ss.map(s=>{
+    const sk = Object.keys(s.sk||{}).filter(id=>SK[id]).map(id=>row(`data-act="skill" data-id="${id}"`, pic(id,"th",SK[id].n), SK[id].n, "Skill practice", s.sk[id].s.map(v=>v+(SK[id].t==="hold"?"s":"")).join(" · ")));
+    const ex = Object.keys(s.ex).filter(x=>EX[x]).map(x=>{ const e = s.ex[x], l = lv(x,e.l);
+      return row(e.n ? "" : `data-act="node" data-ex="${x}" data-l="${e.l}"`, pic(x+"_"+e.l,"th",e.n||l.n), e.n||l.n, e.wt ? fmtW(e.wt,e.u) : `${e.s.length} set${e.s.length===1?"":"s"}`, e.s.map(v=>v+(l.t==="hold"?"s":"")).join(" · ")); });
+    const fin = s.fin && CHALLENGES.find(c=>c.id===s.fin);
+    return `<div class="card calcard"><div class="card-head"><h2>${DAYS[s.w]?DAYS[s.w].name:"Workout"}</h2><span class="eyebrow">${s.m==="heavy"?"Heavy · ":s.m?"Light · ":""}+${s.xp} XP</span></div><ul class="mlist">${sk.join("")}${ex.join("")}</ul>${fin?`<p class="note" style="margin:4px 0 0">Finisher: ${fin.name}</p>`:""}${s.note?`<p class="nt">“${esc(s.note)}”</p>`:""}</div>`; }).join("");
+  const none = old ? `<p class="muted">${DAYS[old]?DAYS[old].name:"Workout"}. The set details for this day were cleared to save space.</p>` : `<p class="muted">${k===todayKey() ? "No workout logged yet today." : "No workout this day."}</p>`;
+  const d = parseKey(k); return `<h3 class="cald">${WDL[d.getDay()]}, ${d.getDate()} ${MONL[d.getMonth()]}</h3>${body || none}`;
+}
+function calSheet(){
+  const done = trainedDays(), days = [...done].sort(), now = new Date(), start = parseKey([days[0], sheet.d, todayKey()].filter(Boolean).sort()[0]);
+  let h = ""; for (let y=start.getFullYear(), m=start.getMonth(); y<now.getFullYear() || (y===now.getFullYear() && m<=now.getMonth()); m===11 ? (y++, m=0) : m++) h += calMonth(y,m,sheet.d,done);
+  return `<div class="stack calp"><div class="cals">${h}</div><p class="calkey"><i></i> Worked out${days.length?" · tap a day to see what you did":""}</p><div id="calDetail" class="stack">${calDetail(sheet.d)}</div></div>`;
+}
+/* open on the right month, and grey out the arrow at each end */
+function calReady(){
+  const s = document.querySelector(".cals"); if (!s) return;
+  const ms = [...s.children], at = Math.max(0, ms.findIndex(x=>x.dataset.m===(sheet.m||sheet.d.slice(0,7))));
+  s.scrollLeft = at*s.clientWidth;
+  ms[0].querySelector('[data-d="-1"]').disabled = true; ms[ms.length-1].querySelector('[data-act="calGo"][data-d="1"]').disabled = true;
+  s.addEventListener("scroll", () => { const x = ms[Math.round(s.scrollLeft/s.clientWidth)]; if (x && sheet && sheet.kind==="cal") sheet.m = x.dataset.m; }, {passive:true});
 }
 function tickBack(){ if (state.back && !backWeek()){ state.back = null; save(); toast("Easing-in weeks done. Full sessions are back."); } }
 const dayPic = id => photo("day_"+id) ? "day_"+id : DAYS[id].lead;
@@ -1751,7 +1814,7 @@ function renderProgress(){
       <p class="note">Each point is your level plus how far you got toward the top of its rep range that day. Steady upward steps mean the plan is working.</p></section>
     <section class="card"><div class="card-head"><h2>Training calendar</h2><span class="eyebrow">16 weeks · ${weekStreak(state)} wk streak</span></div><div class="heat">${heatSVG()}</div></section>
     <section class="card"><div class="card-head"><h2>Badges</h2><span class="eyebrow">${Object.keys(state.badges).length}/${BADGES.length}</span></div><div class="badges">${badges}</div></section>
-    <section class="card"><div class="card-head"><h2>Recent sessions</h2></div>${hist?`<div class="hist">${hist}</div>`:`<p class="muted" style="margin:0">Finish your first workout and it shows up here.</p>`}</section></div>`;
+    <section class="card"><div class="card-head"><h2>Recent sessions</h2><button class="calbtn" data-act="cal">${calIcon} Calendar</button></div>${hist?`<div class="hist">${hist}</div>`:`<p class="muted" style="margin:0">Finish your first workout and it shows up here.</p>`}</section></div>`;
 }
 /* sets per muscle over the last 7 days. A set counts for every muscle the move mainly works */
 const MUSCLES = {push:["chest","triceps"],load:["chest"],dip:["chest","triceps"],pull:["back","biceps"],row:["back","shoulders_b"],pike:["shoulders_f","triceps"],rear:["shoulders_b"],chin:["biceps","back"],ext:["triceps"],squat:["quads","glutes"],lunge:["quads","glutes"],hinge:["hams","glutes"],ham:["hams"],calf:["calves"],hollow:["core"],legr:["core"]};
@@ -1959,6 +2022,7 @@ function renderSheet(){
   if (sheet.kind==="node") inner = nodeSheet(sheet.ex, sheet.l);
   else if (sheet.kind==="muscle") inner = muscleSheet(sheet.id);
   else if (sheet.kind==="gym") inner = gymSheet(sheet.k);
+  else if (sheet.kind==="cal") inner = calSheet();
   else if (sheet.kind==="skill") inner = skillSheet(sheet.id);
   else if (sheet.kind==="swap"){
     const nx = nextDay(), seq = [...new Set(SPLITS[curSplit()].seq)], ids = [...new Set([nx, ...seq, "full", ...Object.keys(DAYS).filter(x=>!DAYS[x].old && !DAYS[x].focus)])];
@@ -1982,6 +2046,7 @@ function renderSheet(){
       <button class="btn btn-primary btn-block" data-act="closeSheet">Done</button></div>`;
   }
   root.innerHTML = `<div class="scrim" data-act="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="sheetx-row"><button class="sheetx" data-act="closeSheet" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button></div>${inner}</div></div>`;
+  if (sheet.kind==="cal") calReady();
 }
 
 /* rest timer & holds */
@@ -2050,7 +2115,7 @@ function closeSheetNow(){ sheet = null; renderSheet(); }
 /* a sheet opened from inside a muscle page or the day picker comes back to it when closed */
 function openSheet(next){
   const el = document.querySelector(".sheet");
-  if (sheet){ sheet.y = el ? el.scrollTop : 0; next.back = sheet.kind==="muscle" || sheet.kind==="swap" ? sheet : sheet.back; }
+  if (sheet){ sheet.y = el ? el.scrollTop : 0; const c = document.querySelector(".cals"); if (c) sheet.m = c.children[Math.round(c.scrollLeft/c.clientWidth)].dataset.m; next.back = ["muscle","swap","cal"].includes(sheet.kind) ? sheet : sheet.back; }
   sheet = next; renderSheet();
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && sheet) closeSheetNow(); });
@@ -2122,6 +2187,9 @@ const ACT = {
   goMuscles: () => { tab = "skills"; skillMode = "muscles"; render(); window.scrollTo({top:0}); },
   setWork: b => { const k = b.dataset.ex, l = +b.dataset.l; state.work[k] = l; if (state.active && state.active.data[k]){ const L = lv(k,l); state.active.data[k] = Object.assign({l}, newEntry(L.sets, lastSetsFor(k,l), L.lo)); } save(); closeSheetNow(); render(); toast(`Now training ${lv(k,l).n}.`); },
   pictures: b => { try { sessionStorage.setItem("coresix.back", JSON.stringify({tab, sheet, y:window.scrollY})); } catch(e){} location.href = window.PICS_PAGE + (b.dataset.k ? "#"+b.dataset.k : ""); },
+  cal: b => { const tk = todayKey(), done = trainedDays(), last = [...done].sort().pop(); openSheet({kind:"cal", d: b.dataset.d || (done.has(tk) || !last ? tk : last)}); },
+  calDay: b => { sheet.d = b.dataset.d; document.querySelectorAll(".calg button").forEach(x=>x.setAttribute("aria-pressed", x===b)); document.getElementById("calDetail").innerHTML = calDetail(sheet.d); },
+  calGo: b => { const s = document.querySelector(".cals"); s.scrollBy({left:(+b.dataset.d)*s.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); },
   closeSheet: () => { if (sheet && sheet.back){ const b = sheet.back; sheet = b; renderSheet(); const el = document.querySelector(".sheet"); if (el) el.scrollTop = b.y||0; } else closeSheetNow(); },
   scrim: (b,e) => { if (e.target===b) closeSheetNow(); },
   chartEx: b => { chartEx = b.dataset.ex; render(); },
