@@ -1,4 +1,4 @@
-const CACHE = "coresix-391bae506f";
+const CACHE = "coresix-759099f494";
 const PICS = "coresix-pictures";
 const CORE = ["./", "index.html", "pictures.html", "pics.js", "manifest.webmanifest?v=f9501e6c", "icons/icon-192.png?v=f9501e6c", "icons/icon-512.png?v=f9501e6c", "icons/apple-touch-icon.png?v=f9501e6c", "icons/icon-maskable-512.png?v=f9501e6c"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
